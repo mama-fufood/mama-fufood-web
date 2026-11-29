@@ -95,6 +95,7 @@ js/
   └── admin.js           管理後台的六個分頁
 legal/                  條款、政策、判斷邏輯說明、資料運用原則、政策版本（和 App 內建的是同一份）
 demo/、demo-en/         示範版（中文、英文）與它的產生工具 demo/tools/build.py
+tools/serve_local.py    本機預覽，接上本機後端與測試用的 Google 用戶端（不改磁碟上的檔案）
 favicon.png、apple-touch-icon.png、icon_256.png   圖示
 .nojekyll               讓 GitHub Pages 原樣提供檔案，不經過 Jekyll 處理
 ```
@@ -104,7 +105,7 @@ favicon.png、apple-touch-icon.png、icon_256.png   圖示
 - 還沒有上架 Google Play：`js/config.js` 的 `playUrl` 是空的，首頁顯示「目前尚未在 Google Play 上架」。
 - 沒有自動化測試，改了之後要自己在瀏覽器上點過一次（`demo/tools/build.py` 只檢查示範版與設定的一致性）。
 - 管理後台要後端醒著才能用；後端剛喚醒時，第一個動作可能要等將近一分鐘。
-- 本機預覽管理後台時，要暫時把 `js/config.js` 的後端網址改成本機的，並在 `index.html`、`admin.html` 的 `connect-src` 加上本機後端（見 SOP Part A），改完要改回來，不能提交。
+- 本機預覽管理後台要用 `tools/serve_local.py`（見 SOP Part A）：它在送出時換掉後端網址、Google 用戶端與 `connect-src`，不改磁碟上的檔案。直接用 `python3 -m http.server` 預覽時，登入與後台連的是正式的設定。
 
 ---
 
@@ -131,7 +132,13 @@ python3 -m http.server 8003
 
 1. 要試登入，在 Google Cloud 另外建一個**測試用**的 OAuth 用戶端（Google Auth Platform → 用戶端 → 建立用戶端 → 網頁應用程式，名稱例如 `mama-fufood-web-local`），把 `http://localhost:8003` 加進它的「已授權的 JavaScript 來源」。**不要把 localhost 加進正式的用戶端**：正式用戶端授權本機來源，等於讓任何人在自己電腦上的頁面都能用它要求登入。
 2. 照 router-backend 的 README（「本機」一節）把後端跑起來，媽媽記副食品在 `/mama-fufood` 底下。`router-backend/.env` 填好下表的五個變數：`MAMA_FUFOOD__GOOGLE_CLIENT_ID` 用第 1 步測試用用戶端的 ID，`MAMA_FUFOOD__ALLOWED_ORIGINS` 填 `http://localhost:8003`。
-3. 暫時改 `js/config.js`：`apiBase` 改成本機後端的網址加 `/mama-fufood`、`googleClientId` 填第 1 步測試用用戶端的 ID；再在 `index.html` 與 `admin.html` 內容安全政策的 `connect-src` 加上本機後端的網址（不加的話，瀏覽器會擋下對本機後端的請求）。**試完把這三個檔案都改回來，不要提交本機的網址。**
+3. 先停掉第 1 節的網頁伺服器，改用這支工具預覽（一樣是 `http://localhost:8003`）：
+
+   ```bash
+   python3 tools/serve_local.py
+   ```
+
+   它和 `python3 -m http.server` 一樣提供這個資料夾的檔案，只在送出時換掉三個地方：`js/config.js` 的 `googleClientId` 換成 `router-backend/.env` 的 `MAMA_FUFOOD__GOOGLE_CLIENT_ID`、`apiBase` 換成本機後端（預設 `http://localhost:5010/mama-fufood`），`index.html` 與 `admin.html` 內容安全政策的 `connect-src` 加上本機後端。磁碟上的檔案不會被改，所以不用改回來，也不會不小心提交本機的設定。後端不在 5010 時加 `--backend <網址>`；`.env` 不在預設位置（和這個資料夾同一層的 `router-backend/.env`）時加 `--env <路徑>`。
 4. 重新整理首頁 → 右上角用 `MAMA_FUFOOD__FIRST_ADMIN_EMAIL` 的帳號登入 → 出現「管理後台」。
 
 本機後端要的環境變數（寫在 `router-backend/.env`，不進 git）：
@@ -275,6 +282,7 @@ js/
   └── admin.js           the admin console's six tabs
 legal/                  terms, policy, judgement logic, data-use principles, policy version (the same files the app ships)
 demo/, demo-en/         the demo (Chinese, English) and its generator demo/tools/build.py
+tools/serve_local.py    local preview wired to a local backend and the test Google client (files on disk unchanged)
 favicon.png, apple-touch-icon.png, icon_256.png   icons
 .nojekyll               makes GitHub Pages serve files as they are, without Jekyll
 ```
@@ -284,7 +292,7 @@ favicon.png, apple-touch-icon.png, icon_256.png   icons
 - Not yet on Google Play: `playUrl` in `js/config.js` is empty and the home page says "not yet available on Google Play".
 - No automated tests; after a change, click through it in a browser yourself (`demo/tools/build.py` only checks the demo and the settings for consistency).
 - The admin console needs the backend awake; right after it wakes, the first action may take close to a minute.
-- Previewing the admin console locally means temporarily pointing `js/config.js` at a local backend and adding it to `connect-src` in `index.html` and `admin.html` (see Setup Guide Part A); change them back afterwards and never commit them.
+- Previewing the admin console locally uses `tools/serve_local.py` (see Setup Guide Part A): it swaps the backend URL, the Google client and `connect-src` as it serves them, without changing the files on disk. When previewing with plain `python3 -m http.server`, sign-in and the console use the production settings.
 
 ---
 
@@ -311,7 +319,13 @@ Press `Control + C` to stop the web server.
 
 1. To try sign-in, create a separate **test** OAuth client in Google Cloud (Google Auth Platform → Clients → Create client → Web application, named e.g. `mama-fufood-web-local`) and add `http://localhost:8003` to its "Authorized JavaScript origins". **Don't add localhost to the production client**: authorizing a local origin on the production client would let a page on anyone's own computer request sign-in with it.
 2. Run the backend per router-backend's README (the local section); 媽媽記副食品 is under `/mama-fufood`. Fill in the five variables in the table below in `router-backend/.env`: `MAMA_FUFOOD__GOOGLE_CLIENT_ID` is the test client's ID from step 1, and `MAMA_FUFOOD__ALLOWED_ORIGINS` is `http://localhost:8003`.
-3. Temporarily edit `js/config.js`: set `apiBase` to the local backend's URL plus `/mama-fufood` and `googleClientId` to the test client's ID from step 1; then add the local backend's URL to `connect-src` in the content security policy of `index.html` and `admin.html` (without it, the browser blocks requests to the local backend). **Change all three files back afterwards; never commit the local URL.**
+3. Stop the web server from section 1 and preview with this tool instead (still `http://localhost:8003`):
+
+   ```bash
+   python3 tools/serve_local.py
+   ```
+
+   It serves this folder just like `python3 -m http.server`, but swaps three things as it serves them: `googleClientId` in `js/config.js` becomes `MAMA_FUFOOD__GOOGLE_CLIENT_ID` from `router-backend/.env`, `apiBase` becomes the local backend (default `http://localhost:5010/mama-fufood`), and the local backend is added to `connect-src` in the content security policy of `index.html` and `admin.html`. The files on disk aren't changed, so there's nothing to change back and no way to commit local settings by accident. Add `--backend <URL>` if the backend isn't on 5010, and `--env <path>` if the `.env` isn't in its default place (`router-backend/.env` next to this folder).
 4. Reload the home page → sign in at the top right with the `MAMA_FUFOOD__FIRST_ADMIN_EMAIL` account → "Admin console" appears.
 
 Environment variables the local backend needs (in `router-backend/.env`, not committed):
