@@ -23,9 +23,19 @@
   const gen = { data: 0, feedback: 0, detail: 0, audit: 0, system: 0 };
   let feedbackFilters = { kind: "", status: "", app_version: "", device_model: "", page: 1 };
 
+  // 訊息用 toast 顯示(css 的 .toast,固定在畫面下方),捲到表格最下面按新增時也看得到。
+  // 成功 4 秒收起;錯誤留 10 秒、可以按 ✕ 關掉,免得還沒讀完就不見。
+  let msgSeq = 0;
   function message(text, kind) {
-    $("msg").innerHTML = text ? `<div class="banner ${kind === "warn" ? "warn" : ""}">${esc(text)}</div>` : "";
-    if (text) setTimeout(() => { if ($("msg").textContent.includes(text)) $("msg").innerHTML = ""; }, 6000);
+    const box = $("msg");
+    const seq = ++msgSeq;
+    if (!text) { box.innerHTML = ""; return; }
+    const warn = kind === "warn";
+    box.innerHTML = `<div class="toast${warn ? " warn" : ""}" role="${warn ? "alert" : "status"}"><span>${esc(text)}</span>`
+      + `<button class="toast-close" aria-label="關閉訊息">✕</button></div>`;
+    const close = () => { if (seq === msgSeq) box.innerHTML = ""; };
+    box.querySelector(".toast-close").onclick = close;
+    setTimeout(close, warn ? 10000 : 4000);
   }
 
   async function run(fn, okText) {

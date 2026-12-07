@@ -114,6 +114,7 @@ ADMIN_HTML = [
 ]
 
 ADMIN = [
+    ('aria-label="關閉訊息"', 'aria-label="Dismiss message"'),
     # 公用資料
     ('<span class="pill warn">草稿有未發布的修改</span>', '<span class="pill warn">Draft has unpublished changes</span>'),
     ('<span class="pill">和發布版本一樣</span>', '<span class="pill">Same as published</span>'),
