@@ -44,6 +44,8 @@ In addition, our hosting provider (Render) keeps connection records in its syste
 - So please delete photos in the App. If you delete one only in Google Drive while a record still uses it, it may be restored or uploaded again.
 - When you turn off "Save photos to cloud", the App first downloads all photos back to the phone and only then turns it off; photos already in Google Drive stay there. If they cannot all be downloaded because the phone is short of space or there is no network, it is not turned off. When the App turns it off together with record sync, that is, before an import, after you switch Google accounts, or when you choose to turn sync off during a sync conflict, photos are not downloaded first.
 
+**Running in the background and notifications**: while exporting, importing, syncing for the first time, or downloading or uploading many photos, the App shows a "work in progress" notification so that it can finish even when you switch to another app. It stops as soon as the work is done and does not otherwise run in the background. The notification shows only progress, never your baby's name or the content of your records. The first time it is needed, your phone asks whether to allow it. If you do not allow it, the work still goes on; you just will not see the progress notification.
+
 ## 3. What feedback sends
 
 After you tap "Send", the App first lists the items to be sent, and nothing is sent until you tap "Confirm and send".
