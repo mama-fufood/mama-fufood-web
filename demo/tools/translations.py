@@ -94,7 +94,7 @@ HOME = [
 # 中文改了,build.py 會報錯,重翻對應的英文檔之後再更新這裡的值(build.py 會印出新的值)。
 LEGAL_SOURCES = {
     "terms": "1b9f3be4a3ac42cec536320b979ed79d67cb727afa68b31e2d40f882ec6a7225",
-    "privacy": "e197fa82e6557b06b4dcc0aa5df1ca8081d8545f89358e0f9105dc89285f00c7",
+    "privacy": "0655591bb41cebaaf1fa425d619ec2fd90ebeb61cc84f371c69b2789257510f9",
     "judgement_guide": "7eb25c886f40af23f12e51cd046c9ed442fe41a8829893c4645052e843b21f6e",
 }
 
