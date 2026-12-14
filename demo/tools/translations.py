@@ -47,6 +47,10 @@ INDEX = [
         "<li>Your baby's name, records and photos are stored only on your phone, or in your own Google Drive when you turn on cloud features.</li>",
     ),
     (
+        "<li>照片存到雲端後，手機上只暫時留著最近加的或看過的，7 天沒再看就刪除，要看時再下載。</li>",
+        "<li>Once photos are saved to the cloud, the phone only temporarily keeps recently added or viewed ones. They are deleted after 7 days without being viewed and downloaded again when needed.</li>",
+    ),
+    (
         "<li>匯出檔整份加密，只能用匯出時的 Google 帳號匯入；我們拿不到金鑰。</li>",
         "<li>Export files are fully encrypted and can only be imported with the Google account that created them. We never have the key.</li>",
     ),
@@ -89,8 +93,8 @@ HOME = [
 # demo-en/legal/ 的英文是手寫的翻譯。這裡記著翻譯時中文原文(legal/*.md)的 SHA-256:
 # 中文改了,build.py 會報錯,重翻對應的英文檔之後再更新這裡的值(build.py 會印出新的值)。
 LEGAL_SOURCES = {
-    "terms": "acbfa5766c2aba9c49391f512a0e8d0d7015d7acf58c4c5e5c069b9be1d01e6b",
-    "privacy": "ae2faaf142415efaab1f4445e31e9851c62c7ef2665bc562e115bf03b303a3cf",
+    "terms": "e0b736f86bdc08f3f3d471085a36aa40edc7bc2f4e698eba2824e634b8f06a84",
+    "privacy": "0720846bbf6d301001df23c4316418a2dc5fe2313182741c163837ce7ce47a68",
     "judgement_guide": "7eb25c886f40af23f12e51cd046c9ed442fe41a8829893c4645052e843b21f6e",
 }
 

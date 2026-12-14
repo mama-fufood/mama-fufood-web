@@ -1,6 +1,6 @@
 > **This English translation is provided for demonstration only. If it differs from the Traditional Chinese version, the Traditional Chinese version prevails.**
 
-Effective date: October 24, 2026
+Effective date: December 14, 2026
 
 Welcome to mama-fufood (the "App"). The App is provided by 阿舍老師 ("we" or "us"). By using the App, you confirm that you have read and agree to these Terms and the Privacy Policy. If you do not agree, please stop using the App and uninstall it.
 
@@ -20,7 +20,7 @@ Welcome to mama-fufood (the "App"). The App is provided by 阿舍老師 ("we" or
 
 ## 3. Where your data is stored and who looks after it
 
-1. Your baby's name and records are stored only on your phone. When you turn on "Sync records to cloud", they are also stored in your own Google Drive. Our server does not keep this data (for the only exception, see Section 4, item 4).
+1. Your baby's name, records and photos are stored only on your phone. When you turn on "Sync records to cloud", the name and records are also stored in your own Google Drive. When you turn on "Save photos to cloud", photos are stored in your own Google Drive instead, and the phone only temporarily keeps photos that were recently added or viewed, deleting them after 7 days without being viewed; to see them again you need a network connection and to be signed in with the same Google account. Our server does not keep this data (for the only exception, see Section 4, item 4).
 2. Because the data is not in our hands, **you are responsible for keeping and backing it up**. We recommend turning on "Sync records to cloud" and "Save photos to cloud" and exporting regularly. If your phone is lost or damaged, or the App is uninstalled, and you have neither turned on cloud features nor exported, your data may be impossible to recover.
 3. Your phone's operating system automatically backs up some App data to your own cloud account: Android backs up to your Google account, and iPhone backs up to your iCloud when iCloud Backup is on. This is a feature of the operating system, does not go through us, and is not guaranteed to restore the latest data. Photos are not included in automatic backups.
 4. When you log the same baby on several phones, **please sign in with the same Google account on every phone**. Using different accounts, or editing on several phones while offline, may leave the data inconsistent. In such cases the App offers only basic handling (for example, letting you choose which copy to keep) and cannot guarantee a complete merge.
@@ -35,7 +35,7 @@ Welcome to mama-fufood (the "App"). The App is provided by 阿舍老師 ("we" or
 3. An older version of the App cannot import files exported by a newer version. Please update the App first.
 4. When you import a file exported by an older version of the App and its data format is not compatible, the App temporarily sends the record data in the file (photos excluded) to our server to convert the format. **We do not keep this data, either before or after conversion.** Each account can use this conversion up to 5 times per day.
 5. Before importing, the App turns off "Sync records to cloud" and "Save photos to cloud". After the import, please turn them back on yourself; the App then reconciles differences with the cloud data using the first-sync process.
-6. If a baby with the same name already exists on your phone, you can choose to keep the data on the phone or replace it with the imported data. A baby whose name has changed is treated as a different baby. If the import would bring the total number of babies above 8, it cannot be imported.
+6. If a baby with the same name already exists on your phone, you can choose to keep the data on the phone or replace it with the imported data. If you choose to replace it, all of this baby's records on the phone are replaced with those in the file, and photos that are not in the file are deleted as well (including the copies this phone saved to the cloud). This cannot be undone. A baby whose name has changed is treated as a different baby. If the import would bring the total number of babies above 8, it cannot be imported.
 
 ## 5. Acceptable use
 
