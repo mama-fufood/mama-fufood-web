@@ -1,6 +1,6 @@
 > **This English translation is provided for demonstration only. If it differs from the Traditional Chinese version, the Traditional Chinese version prevails.**
 
-Effective date: December 19, 2026
+Effective date: December 20, 2026
 
 ## In one sentence
 
@@ -26,7 +26,7 @@ Each feature is described separately. **We do not collect any data that is not l
 | Import an export file from an older version whose format is not compatible | After decrypting on your phone, the App temporarily sends the record data (baby names and record contents, **without photos or email**) to our server to convert the format | This record data and the sign-in pass | **Not kept before or after conversion, and the contents are not logged.** Each account can convert up to 5 times per day; the count is kept only in server memory |
 | Send feedback | Sent to our server and stored in the database | See Section 3 | Up to 90 days; may be deleted earlier once debugging is done. In addition, the server remembers in memory how many times this account has tried to send feedback today (counted by the account's permanent ID), cleared every day at midnight Taipei time and never written to the database |
 | Sign out of all devices | Sent to our server and stored in the database | The sign-in pass. The database keeps only one record: your Google account's permanent ID hashed with our key, plus the time you tapped it, used to refuse sign-in passes issued before that time. Neither your email address nor the account ID itself is stored | Kept for 180 days, then deleted the next time the server starts (by then every pass issued before it has expired). In addition, the server remembers in memory how many times this account has tapped it today, cleared every day at midnight Taipei time |
-| Usage logs and crash information on your phone | Only on your phone | We receive nothing (unless you send feedback) | Deleted automatically after 7 days |
+| Usage logs and crash information on your phone | Only on your phone | We receive nothing (unless you send feedback) | Deleted automatically after 7 days, and when you sign out yourself |
 | Sign in with Google on the website (the sign-in button on the home page) | The sign-in credential is sent to our server to check whether you are an administrator | The sign-in credential (containing your Google account's permanent ID and email) | Discarded after use and never written to the database. The server remembers in memory how many times this account has tried to sign in today (counted by the account's permanent ID), cleared every day at midnight Taipei time. Administrators keep a signed-in session and an activity log for the admin console (time, account, what was done and the result; no contents or IP addresses; kept for 180 days); if a removed administrator connects again with an old session, one refused entry is recorded too |
 | The App crashes | Android: if your phone settings allow sharing diagnostic data with Google, Google Play gives us crash statistics that do not identify you. iPhone: if you allow "Share with App Developers" for analytics in your phone settings and the App was installed from the App Store or TestFlight, Apple gives us crash reports that do not identify you | Statistics or reports that do not identify you | As set by Google Play or Apple |
 
@@ -36,7 +36,7 @@ In addition, our hosting provider (Render) keeps connection records in its syste
 
 - The 7 days count from the last time the photo was shown in the App. Before deleting the phone's temporary copy, the App first confirms that your Google Drive still has the same photo. If it cannot confirm this (no network, not signed in, signed in with another account, or Drive provides no information to check against), the copy stays until it can.
 - If you delete a photo directly in Google Drive while the phone still has a temporary copy, the App can still show it. When that copy expires and one of your records still uses the photo, the App keeps the phone's copy as the last one; if "Save photos to cloud" is on, it is uploaded again.
-- After you sign out or switch accounts, photos that still have a temporary copy on the phone can still be seen.
+- If you sign out while your sign-in has expired, the photos on the phone (temporary copies included) stay and can still be seen; when you sign out yourself otherwise, they are deleted too (see Section 7).
 
 **Photos in the cloud**: "Save photos to cloud" can be turned on only after "Sync records to cloud" is on.
 
@@ -91,6 +91,7 @@ Under the Personal Data Protection Act, you may exercise the following rights ov
 - How: email tutorarthurouat@outlook.com, stating your email address and what you would like us to do.
 - Timing: we reply to requests to inquire, review or copy within 15 days, and to requests to correct, stop or delete within 30 days; where necessary, we may extend this as permitted by law and will let you know.
 - You manage the data on your phone and in your Google Drive yourself: deleting a baby in the App deletes the records and photos on this phone and the matching data in your Google Drive; this is permanent and does not go to the trash. When "Sync records to cloud" is on, this includes records and photos uploaded by other phones; the other phones delete the records the next time they sync, and the photo files when the App is used after 7 days at the latest. If "Sync records to cloud" has never been on, only photos uploaded by this phone (since the App was last installed) are deleted; please delete any others yourself in the App's photos folder in Google Drive. Exported files are not deleted; please delete them in Google Drive yourself.
+- The data on this phone belongs to one Google account only: signing in with another account is refused; to switch accounts, first sign in with the original account and then sign out. When you sign out yourself ("Sign out" or "Sign out of all devices" in the account menu), the App deletes the babies, records, photos (temporary copies included), sync state, account details, usage logs and crash information on this phone. It deletes them from this phone only and does not touch the data in your Google Drive; signing in again with the same account lets you get them back from the cloud. Settings that belong to this phone, such as appearance and the first day of the week, stay. Before signing out, the App first checks that everything is in the cloud; if some data is only on this phone, or "Sync records to cloud" is off, it warns you first (you can export first). Signing out while your sign-in has expired does not delete the data on the phone.
 
 ## 8. What happens if you do not provide data
 
