@@ -1,10 +1,10 @@
 > **This English translation is provided for demonstration only. If it differs from the Traditional Chinese version, the Traditional Chinese version prevails.**
 
-Effective date: December 15, 2026
+Effective date: December 19, 2026
 
 ## In one sentence
 
-**Your baby's name, records and photos are stored only on your phone and in your own Google Drive; our server does not keep them.** We receive your email address and debugging data only when you send feedback. At all other times, the server discards what it receives as soon as it is done with it.
+**Your baby's name, records and photos are stored only on your phone and in your own Google Drive; our server does not keep them.** We receive your email address and debugging data only when you send feedback. When you tap "Sign out of all devices", we keep one record that can't be traced back to your email address (see the table below). At all other times, the server discards what it receives as soon as it is done with it.
 
 ## 1. Who handles your data
 
@@ -25,6 +25,7 @@ Each feature is described separately. **We do not collect any data that is not l
 | Export | Encrypted and saved to **your own** Google Drive (in the App's own folder); the key is stored in an area of Google Drive that only the App can read | Our server receives nothing and never gets the key | Kept by you |
 | Import an export file from an older version whose format is not compatible | After decrypting on your phone, the App temporarily sends the record data (baby names and record contents, **without photos or email**) to our server to convert the format | This record data and the sign-in pass | **Not kept before or after conversion, and the contents are not logged.** Each account can convert up to 5 times per day; the count is kept only in server memory |
 | Send feedback | Sent to our server and stored in the database | See Section 3 | Up to 90 days; may be deleted earlier once debugging is done. In addition, the server remembers in memory how many times this account has tried to send feedback today (counted by the account's permanent ID), cleared every day at midnight Taipei time and never written to the database |
+| Sign out of all devices | Sent to our server and stored in the database | The sign-in pass. The database keeps only one record: your Google account's permanent ID hashed with our key, plus the time you tapped it, used to refuse sign-in passes issued before that time. Neither your email address nor the account ID itself is stored | Kept for 180 days, then deleted the next time the server starts (by then every pass issued before it has expired). In addition, the server remembers in memory how many times this account has tapped it today, cleared every day at midnight Taipei time |
 | Usage logs and crash information on your phone | Only on your phone | We receive nothing (unless you send feedback) | Deleted automatically after 7 days |
 | Sign in with Google on the website (the sign-in button on the home page) | The sign-in credential is sent to our server to check whether you are an administrator | The sign-in credential (containing your Google account's permanent ID and email) | Discarded after use and never written to the database. The server remembers in memory how many times this account has tried to sign in today (counted by the account's permanent ID), cleared every day at midnight Taipei time. Administrators keep a signed-in session and an activity log for the admin console (time, account, what was done and the result; no contents or IP addresses; kept for 180 days); if a removed administrator connects again with an old session, one refused entry is recorded too |
 | The App crashes | Android: if your phone settings allow sharing diagnostic data with Google, Google Play gives us crash statistics that do not identify you. iPhone: if you allow "Share with App Developers" for analytics in your phone settings and the App was installed from the App Store or TestFlight, Apple gives us crash reports that do not identify you | Statistics or reports that do not identify you | As set by Google Play or Apple |
@@ -85,7 +86,7 @@ The App does not read any other files in your Google Drive. We (the developers) 
 
 ## 7. Your rights
 
-Under the Personal Data Protection Act, you may exercise the following rights over the data we keep about you (in practice, only feedback): to inquire about or review it, to request a copy, to request additions or corrections, to request that we stop collecting, processing or using it, and to request its deletion.
+Under the Personal Data Protection Act, you may exercise the following rights over the data we keep about you (in practice, only feedback and the "Sign out of all devices" record): to inquire about or review it, to request a copy, to request additions or corrections, to request that we stop collecting, processing or using it, and to request its deletion.
 
 - How: email tutorarthurouat@outlook.com, stating your email address and what you would like us to do.
 - Timing: we reply to requests to inquire, review or copy within 15 days, and to requests to correct, stop or delete within 30 days; where necessary, we may extend this as permitted by law and will let you know.
@@ -104,7 +105,7 @@ The App's users are parents and caregivers, not children. The baby data you reco
 
 - All connections between your phone and our server use encryption (HTTPS).
 - Export files are fully encrypted, and the key is stored only in your own Google Drive.
-- The server keeps only feedback, plus administrators' signed-in sessions and activity log; all other data is processed in memory and discarded after use.
+- The server keeps only feedback, administrators' signed-in sessions and activity log, and the "Sign out of all devices" record; all other data is processed in memory and discarded after use.
 - Only our administrators can view feedback.
 
 ## 11. Changes to this Policy

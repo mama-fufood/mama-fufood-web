@@ -16,11 +16,18 @@
     const p = Object.fromEntries(TIME_PARTS.formatToParts(d).map((x) => [x.type, x.value]));
     return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} GMT+8`;
   };
+  // 手機送來的東西(快照、記錄檔的每一行)用這個轉文字:巢狀幾千層時 JSON.stringify 會丟例外,
+  // 不能因為其中一個值就整則意見回饋打不開。
+  const toJson = (value, indent) => {
+    try { return JSON.stringify(value, null, indent); } catch { return "（內容巢狀太深，無法顯示）"; }
+  };
   let overview = null;
   let foodGroup = null;
   // 每次載入都拿一個序號;慢的舊回應回來時,序號已經不是最新的就丟掉,不蓋掉新的畫面
   // (快速連按篩選或連續編輯時,舊的回應可能比新的晚到)。
-  const gen = { data: 0, feedback: 0, detail: 0, audit: 0, system: 0 };
+  const gen = { data: 0, version: 0, feedback: 0, detail: 0, admins: 0, audit: 0, system: 0 };
+  // 已經寫進資料庫,但 App 每日檢查讀的快取還是舊的(要按「重新載入快取」或重啟才會換)。
+  const CACHE_STALE = "（快取還沒更新，請到「系統」重新載入）";
   let feedbackFilters = { kind: "", status: "", app_version: "", device_model: "", page: 1 };
 
   // 訊息用 toast 顯示(css 的 .toast,固定在畫面下方),捲到表格最下面按新增時也看得到。
@@ -107,9 +114,9 @@
     const groups = d.groups;
     if (foodGroup === null && groups.length) foodGroup = groups[0].id;
     const cacheWarn = overview.cache_consistent ? "" :
-      '<div class="banner warn">快取版本和資料庫版本不一致，請到「系統」按「重新載入快取」。</div>';
+      '<div class="banner warn">快取和資料庫的內容不一致，請到「系統」按「重新載入快取」。</div>';
     const fbWarn = overview.feedback_table_mb >= overview.feedback_table_limit_mb ?
-      `<div class="banner warn">意見回饋資料表已達 ${overview.feedback_table_mb} MB（上限 ${overview.feedback_table_limit_mb} MB），目前不收記錄檔。</div>` : "";
+      `<div class="banner warn">意見回饋資料量已達 ${overview.feedback_table_mb} MB（上限 ${overview.feedback_table_limit_mb} MB），目前不收記錄檔。</div>` : "";
     const groupRows = groups.map((g) => `<tr>
         <td>${g.id}</td>
         <td><input data-g="${g.id}" data-f="name" value="${esc(g.name)}" class="cell-name"></td>
@@ -190,7 +197,7 @@
         run(async () => {
           const r = await api.call("POST", `/api/admin/publish/${el.dataset.publish}`);
           await loadData();
-          message(`已發布版本 ${r.version}${r.cache_reloaded ? "" : "（快取還沒更新，請到「系統」重新載入）"}`);
+          message(`已發布版本 ${r.version}${r.cache_reloaded ? "" : CACHE_STALE}`, r.cache_reloaded ? "" : "warn");
         });
       };
     });
@@ -211,8 +218,10 @@
 
   // ── App 版本 ────────────────────────────────────────────
   async function loadVersion() {
+    const mine = ++gen.version;
     await run(async () => {
       const c = await api.call("GET", "/api/admin/app-config");
+      if (mine !== gen.version) return;
       $("tab-version").innerHTML = `<div class="card">
         <p class="muted">強制更新只在重大問題、法律衝突或判斷規則修正時使用；只對有網路、而且有做每日檢查的手機生效。
         畫面上會顯示這裡寫的原因。</p>
@@ -225,12 +234,13 @@
       $("cfg-save").onclick = () => {
         if (!confirm("儲存後立即生效。確定？")) return;
         run(async () => {
-          await api.call("PUT", "/api/admin/app-config", {
+          const r = await api.call("PUT", "/api/admin/app-config", {
             min_app_version: $("cfg-min").value.trim(), force_reason: $("cfg-reason").value,
             update_url: $("cfg-url").value.trim(), dataset_notice: $("cfg-notice").value,
           });
+          message("已儲存" + (r.cache_reloaded ? "" : CACHE_STALE), r.cache_reloaded ? "" : "warn");
           await loadVersion();
-        }, "已儲存");
+        });
       };
     });
   }
@@ -293,14 +303,19 @@
 
   function renderLogs(logs) {
     if (!logs) return '<p class="muted">沒有記錄檔（「提供建議」不附記錄檔）。</p>';
-    const lines = (logs.logs || []).map((l) => {
+    // 記錄檔是手機送來的任何東西。後端開始檢查形狀之前存下的意見回饋什麼都可能有,而且每一則都要打得開
+    // (刪除鈕在這個畫面):不是陣列的 logs 不當成記錄行,不是物件的那一行原樣顯示 JSON。
+    if (typeof logs !== "object" || Array.isArray(logs)) logs = { text: toJson(logs) };
+    const lines = (Array.isArray(logs.logs) ? logs.logs : []).map((l) => {
+      if (!l || typeof l !== "object" || Array.isArray(l)) return toJson(l);
       const { t, lv, c, ...rest } = l;
-      return `${t} ${String(lv).toUpperCase().padEnd(5)} ${c} ${Object.keys(rest).length ? JSON.stringify(rest) : ""}`;
+      return `${t} ${String(lv).toUpperCase().padEnd(5)} ${c} ${Object.keys(rest).length ? toJson(rest) : ""}`;
     });
     return `<h4>記錄檔（${lines.length} 行）</h4><pre class="log">${esc(lines.join("\n"))}</pre>
-      ${logs.exit_reasons && logs.exit_reasons.length ? `<h4>上次結束原因</h4><pre class="log">${esc(JSON.stringify(logs.exit_reasons, null, 1))}</pre>` : ""}
-      ${logs.native_crash ? `<h4>原生層當機</h4><pre class="log">${esc(logs.native_crash)}</pre>` : ""}
-      ${logs.logcat ? `<h4>logcat 摘錄</h4><pre class="log">${esc(logs.logcat)}</pre>` : ""}
+      ${logs.exit_reasons && logs.exit_reasons.length ? `<h4>上次結束原因</h4><pre class="log">${esc(toJson(logs.exit_reasons, 1))}</pre>` : ""}
+      ${logs.logs !== undefined && !Array.isArray(logs.logs) ? `<pre class="log">${esc(toJson(logs.logs))}</pre>` : ""}
+      ${logs.native_crash ? `<h4>原生層當機</h4><pre class="log">${esc(typeof logs.native_crash === "string" ? logs.native_crash : toJson(logs.native_crash))}</pre>` : ""}
+      ${logs.logcat ? `<h4>logcat 摘錄</h4><pre class="log">${esc(typeof logs.logcat === "string" ? logs.logcat : toJson(logs.logcat))}</pre>` : ""}
       ${logs.text ? `<pre class="log">${esc(logs.text)}</pre>` : ""}`;
   }
 
@@ -321,7 +336,7 @@
           <button id="fb-save" class="primary">儲存</button>
           <button id="fb-delete" class="danger">刪除</button>
         </div>
-        <h4>快照</h4><pre class="log">${esc(JSON.stringify(f.snapshot, null, 1))}</pre>
+        <h4>快照</h4><pre class="log">${esc(toJson(f.snapshot, 1))}</pre>
         ${renderLogs(f.logs)}
       </div>`;
       $("fb-close").onclick = () => { $("fb-detail").innerHTML = ""; };
@@ -339,8 +354,10 @@
 
   // ── 管理員 ──────────────────────────────────────────────
   async function loadAdmins() {
+    const mine = ++gen.admins;
     await run(async () => {
       const data = await api.call("GET", "/api/admin/admins");
+      if (mine !== gen.admins) return;
       $("tab-admins").innerHTML = `<div class="card">
         <table><thead><tr><th>Email</th><th>備註</th><th></th></tr></thead><tbody>
         ${data.admins.map((a) => `<tr><td>${esc(a.email)}</td><td>${esc(a.note)}</td>
@@ -363,7 +380,8 @@
 
   // ── 操作紀錄 ────────────────────────────────────────────
   // 只能看:誰在什麼時候做了什麼、對哪一筆、結果如何。後端(router-backend 的 shared/audit_log.py)記下
-  // 這個後台的每一次修改(不論成功與否)與認得出帳號的拒絕,保留 180 天;不記內容與 IP。
+  // 這個後台的每一次修改(不論成功與否)、認得出帳號的拒絕,以及每一次打開單則意見回饋,保留 180 天;
+  // 不記內容與 IP。
   // 動作是後端路由的名稱(apps/mama_fufood/admin_routes.py 的函式名稱);不認得的原樣顯示。
   const AUDIT_ACTIONS = {
     login: "登入", logout_all: "登出所有裝置",
@@ -371,7 +389,7 @@
     create_food: "新增食材", update_food: "修改食材", delete_food: "刪除食材",
     create_unit: "新增單位", update_unit: "修改單位", delete_unit: "刪除單位",
     publish: "發布公用資料", reload_cache: "重新載入快取", put_app_config: "修改 App 版本設定",
-    update_feedback: "更新意見回饋", delete_feedback: "刪除意見回饋", delete_feedback_by_email: "個資刪除請求",
+    get_feedback: "查看意見回饋", update_feedback: "更新意見回饋", delete_feedback: "刪除意見回饋", delete_feedback_by_email: "個資刪除請求",
     add_admin: "新增管理員", remove_admin: "移除管理員",
   };
   const AUDIT_RESULTS = { ok: "成功", denied: "被拒", failed: "失敗" };
@@ -415,10 +433,12 @@
       const db = Object.entries(o.releases).map(([k, v]) => `${k}=${v.version}`).join("、");
       $("tab-system").innerHTML = `<div class="card">
         <p>快取版本：${esc(cache)}<br>資料庫版本：${esc(db)}<br>
+        快取的 App 版本設定：${esc(o.cache.loaded ? fmtTime(o.cache.app_config_updated_at) : "還沒載入")} 修改的版本<br>
+        資料庫的 App 版本設定：${esc(fmtTime(o.app_config_updated_at))} 修改的版本<br>
         ${o.cache_consistent ? '<span class="ok">一致</span>' : '<span class="warn">不一致</span>'}
         <span class="muted">（快取載入時間 ${esc(fmtTime(o.cache.loaded_at))}）</span></p>
         <button id="reload-cache">重新載入快取</button>
-        <p class="muted">萬一曾用 SQL 直接改了資料，按這個鈕或重啟後端即可。後端版本：${esc(o.commit || "本機")}</p>
+        <p class="muted">萬一曾用 SQL 直接改了資料，按這個鈕或重啟後端即可。</p>
       </div>
       <div class="card"><h3 style="margin-top:0">匯出格式定義（跟著後端程式發布，只能看）</h3>
         ${f.formats.map((x) => `<details><summary>第 ${x.format_version} 版（${esc(x.status)}，最低 App ${esc(x.min_app_version)}）</summary>

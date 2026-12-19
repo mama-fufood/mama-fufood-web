@@ -94,7 +94,7 @@ HOME = [
 # 中文改了,build.py 會報錯,重翻對應的英文檔之後再更新這裡的值(build.py 會印出新的值)。
 LEGAL_SOURCES = {
     "terms": "1b9f3be4a3ac42cec536320b979ed79d67cb727afa68b31e2d40f882ec6a7225",
-    "privacy": "0655591bb41cebaaf1fa425d619ec2fd90ebeb61cc84f371c69b2789257510f9",
+    "privacy": "af710e6cdb320e03b0f9d1c6dc85d2da49b0b4b4e6cc9b6ff9a63cd47b9ae44f",
     "judgement_guide": "7eb25c886f40af23f12e51cd046c9ed442fe41a8829893c4645052e843b21f6e",
 }
 
@@ -125,12 +125,12 @@ ADMIN = [
     ("目前發布：${esc(r.version || \"沒有\")}", "Published: ${esc(r.version || \"none\")}"),
     ('class="primary" ${r.has_changes ? "" : "disabled"}>發布</button>', 'class="primary" ${r.has_changes ? "" : "disabled"}>Publish</button>'),
     (
-        "快取版本和資料庫版本不一致，請到「系統」按「重新載入快取」。",
-        "The cache version does not match the database version. Go to System and click Reload cache.",
+        "快取和資料庫的內容不一致，請到「系統」按「重新載入快取」。",
+        "The cache does not match the database. Go to System and click Reload cache.",
     ),
     (
-        "意見回饋資料表已達 ${overview.feedback_table_mb} MB（上限 ${overview.feedback_table_limit_mb} MB），目前不收記錄檔。",
-        "The feedback table has reached ${overview.feedback_table_mb} MB (limit ${overview.feedback_table_limit_mb} MB); log files are not accepted for now.",
+        "意見回饋資料量已達 ${overview.feedback_table_mb} MB（上限 ${overview.feedback_table_limit_mb} MB），目前不收記錄檔。",
+        "Feedback data has reached ${overview.feedback_table_mb} MB (limit ${overview.feedback_table_limit_mb} MB); log files are not accepted for now.",
     ),
     (" 停用</label>", " Disabled</label>"),
     ('<span class="muted">已發布</span>', '<span class="muted">Published</span>'),
@@ -201,6 +201,7 @@ ADMIN = [
     ("已刪除 ${r.deleted} 則", "Deleted ${r.deleted}"),
     ('"已刪除"', '"Deleted"'),
     ("沒有記錄檔（「提供建議」不附記錄檔）。", "No log files (suggestions do not include logs)."),
+    ("（內容巢狀太深，無法顯示）", "(nested too deeply to show)"),
     ("記錄檔（${lines.length} 行）", "Logs (${lines.length} lines)"),
     ("<h4>上次結束原因</h4>", "<h4>Last exit reasons</h4>"),
     ("<h4>原生層當機</h4>", "<h4>Native crash</h4>"),
@@ -227,15 +228,17 @@ ADMIN = [
     ('.join("、")', '.join(", ")'),
     ("快取版本：", "Cache versions: "),
     ("資料庫版本：", "Database versions: "),
+    ("快取的 App 版本設定：", "App version settings in the cache: changed "),
+    ("資料庫的 App 版本設定：", "App version settings in the database: changed "),
+    (" 修改的版本<br>", "<br>"),
     ('<span class="ok">一致</span>', '<span class="ok">Consistent</span>'),
     ('<span class="warn">不一致</span>', '<span class="warn">Inconsistent</span>'),
     ("（快取載入時間 ${esc(fmtTime(o.cache.loaded_at))}）", "(cache loaded at ${esc(fmtTime(o.cache.loaded_at))})"),
     (">重新載入快取</button>", ">Reload cache</button>"),
     (
-        "萬一曾用 SQL 直接改了資料，按這個鈕或重啟後端即可。後端版本：",
-        "If the data was ever changed directly with SQL, click this button or restart the backend. Backend version: ",
+        "萬一曾用 SQL 直接改了資料，按這個鈕或重啟後端即可。",
+        "If the data was ever changed directly with SQL, click this button or restart the backend.",
     ),
-    ('"本機"', '"local"'),
     ("匯出格式定義（跟著後端程式發布，只能看）", "Export format definitions (released with the backend code; read-only)"),
     (
         "第 ${x.format_version} 版（${esc(x.status)}，最低 App ${esc(x.min_app_version)}）",
@@ -253,6 +256,7 @@ ADMIN = [
     ('publish: "發布公用資料", reload_cache: "重新載入快取", put_app_config: "修改 App 版本設定"',
      'publish: "Shared data published", reload_cache: "Cache reloaded", put_app_config: "App version settings changed"'),
     # delete_feedback_by_email 的「個資刪除請求」已經由上面意見回饋那一段換成英文。
+    ('get_feedback: "查看意見回饋"', 'get_feedback: "Feedback opened"'),
     ('update_feedback: "更新意見回饋", delete_feedback: "刪除意見回饋"',
      'update_feedback: "Feedback updated", delete_feedback: "Feedback deleted"'),
     ('add_admin: "新增管理員", remove_admin: "移除管理員"', 'add_admin: "Admin added", remove_admin: "Admin removed"'),

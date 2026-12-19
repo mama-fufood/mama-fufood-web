@@ -12,6 +12,12 @@
   }
 
   // Render 免費方案閒置 15 分鐘會休眠,喚醒約一分鐘:第一次請求給長一點的時間。
+  // 401 只結束送出去的那個 session,不是回應回來時存著的那個:舊 session 的慢回應
+  // 不能把剛重新登入的 session 登出。
+  function endSession(sent) {
+    if (token() === sent) setToken(null);
+  }
+
   async function call(method, path, body, { timeoutMs = 75000, raw = false } = {}) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -30,12 +36,14 @@
       clearTimeout(timer);
     }
     if (raw && resp.ok) return resp;
-    let data = {};
-    try { data = await resp.json(); } catch (e) { /* 不是 JSON */ }
+    let data = {}, readable = true;
+    try { data = await resp.json(); } catch (e) { readable = false; }
     if (!resp.ok) {
-      if (resp.status === 401) setToken(null);
+      if (resp.status === 401) endSession(t);
       throw { status: resp.status, code: data.code, error: data.error || `後端回應錯誤（${resp.status}）` };
     }
+    // 說成功卻看不懂的回應是錯誤,不是空的回應:當成空的顯示,會被當成「什麼都沒有」。
+    if (!readable) throw { status: resp.status, error: "後端回應的內容看不懂，請重新整理再試" };
     return data;
   }
 

@@ -69,11 +69,12 @@
     return {
       draft: { groups: fl.content.groups.map(flag), foods: fl.content.foods.map(flag), units: un.content.units.map(flag) },
       releases: { food_list: release(fl), units: release(un) },
-      cache: { loaded: true, loaded_at: fx.cacheLoadedAt, datasets: { food_list: fl.version, units: un.version } },
+      app_config_updated_at: fx.appConfig.updated_at,
+      cache: { loaded: true, loaded_at: fx.cacheLoadedAt, datasets: { food_list: fl.version, units: un.version },
+        app_config_updated_at: fx.appConfig.updated_at },
       cache_consistent: true,
       feedback_table_mb: 0.02,
       feedback_table_limit_mb: 150,
-      commit: "demo",
     };
   }
 

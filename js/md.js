@@ -16,6 +16,15 @@
     t = t.replace(/&lt;(https?:\/\/[^&\s]+)&gt;/g, '<a href="$1" rel="noopener" target="_blank">$1</a>');
     return t;
   }
+  // Lines that start a block of their own. render() has one branch for each, and the paragraph branch
+  // stops at them. A line that only looks like one (#標籤, ##### 五個井號, ---文字) is ordinary text.
+  const HEADING = /^(#{1,4})\s+(.*)$/;
+  const RULE = /^\s*---+\s*$/;
+  const LIST_ITEM = /^\s*([-*]|\d+\.)\s+/;
+  const isQuote = (line) => line.startsWith(">");
+  const isTable = (line) => line.trim().startsWith("|");
+  const startsBlock = (line) => HEADING.test(line) || RULE.test(line) || LIST_ITEM.test(line) || isQuote(line) || isTable(line);
+
   function render(md) {
     const lines = md.split(/\r?\n/);
     const out = [];
@@ -24,38 +33,41 @@
       const line = lines[i];
       if (!line.trim()) { i++; continue; }
       let m;
-      if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
+      if ((m = line.match(HEADING))) {
         const level = Math.min(m[1].length + 1, 4);
         out.push(`<h${level}>${inline(m[2])}</h${level}>`);
         i++;
-      } else if (/^---+$/.test(line.trim())) {
+      } else if (RULE.test(line)) {
         out.push("<hr>");
         i++;
-      } else if (line.startsWith(">")) {
+      } else if (isQuote(line)) {
         const buf = [];
-        while (i < lines.length && lines[i].startsWith(">")) { buf.push(lines[i].replace(/^>\s?/, "")); i++; }
+        while (i < lines.length && isQuote(lines[i])) { buf.push(lines[i].replace(/^>\s?/, "")); i++; }
         out.push(`<blockquote>${render(buf.join("\n"))}</blockquote>`);
-      } else if (line.trim().startsWith("|")) {
+      } else if (isTable(line)) {
         const rows = [];
-        while (i < lines.length && lines[i].trim().startsWith("|")) { rows.push(lines[i].trim()); i++; }
+        while (i < lines.length && isTable(lines[i])) { rows.push(lines[i].trim()); i++; }
         const cells = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
         const head = cells(rows[0]);
         const body = rows.slice(2).map(cells);
         out.push('<div class="scroll-x"><table><thead><tr>' + head.map((c) => `<th>${inline(c)}</th>`).join("") +
           "</tr></thead><tbody>" + body.map((r) => "<tr>" + r.map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>").join("") +
           "</tbody></table></div>");
-      } else if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
+      } else if (LIST_ITEM.test(line)) {
         const ordered = /^\s*\d+\./.test(line);
         const items = [];
-        while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
-          items.push(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ""));
+        while (i < lines.length && LIST_ITEM.test(lines[i])) {
+          items.push(lines[i].replace(LIST_ITEM, ""));
           i++;
         }
         const tag = ordered ? "ol" : "ul";
         out.push(`<${tag}>` + items.map((x) => `<li>${inline(x)}</li>`).join("") + `</${tag}>`);
       } else {
-        const buf = [];
-        while (i < lines.length && lines[i].trim() && !/^(#|>|\||\s*([-*]|\d+\.)\s|---)/.test(lines[i])) { buf.push(lines[i]); i++; }
+        // ★ The first line is always taken: a branch that can leave i where it was loops forever and
+        //   freezes the page.
+        const buf = [line];
+        i++;
+        while (i < lines.length && lines[i].trim() && !startsBlock(lines[i])) { buf.push(lines[i]); i++; }
         out.push(`<p>${inline(buf.join(" "))}</p>`);
       }
     }

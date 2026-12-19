@@ -17,11 +17,18 @@
     const p = Object.fromEntries(TIME_PARTS.formatToParts(d).map((x) => [x.type, x.value]));
     return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} GMT+8`;
   };
+  // 手機送來的東西(快照、記錄檔的每一行)用這個轉文字:巢狀幾千層時 JSON.stringify 會丟例外,
+  // 不能因為其中一個值就整則意見回饋打不開。
+  const toJson = (value, indent) => {
+    try { return JSON.stringify(value, null, indent); } catch { return "(nested too deeply to show)"; }
+  };
   let overview = null;
   let foodGroup = null;
   // 每次載入都拿一個序號;慢的舊回應回來時,序號已經不是最新的就丟掉,不蓋掉新的畫面
   // (快速連按篩選或連續編輯時,舊的回應可能比新的晚到)。
-  const gen = { data: 0, feedback: 0, detail: 0, audit: 0, system: 0 };
+  const gen = { data: 0, version: 0, feedback: 0, detail: 0, admins: 0, audit: 0, system: 0 };
+  // 已經寫進資料庫,但 App 每日檢查讀的快取還是舊的(要按「重新載入快取」或重啟才會換)。
+  const CACHE_STALE = " (the cache has not updated yet; reload it on the System tab)";
   let feedbackFilters = { kind: "", status: "", app_version: "", device_model: "", page: 1 };
 
   // 訊息用 toast 顯示(css 的 .toast,固定在畫面下方),捲到表格最下面按新增時也看得到。
@@ -108,9 +115,9 @@
     const groups = d.groups;
     if (foodGroup === null && groups.length) foodGroup = groups[0].id;
     const cacheWarn = overview.cache_consistent ? "" :
-      '<div class="banner warn">The cache version does not match the database version. Go to System and click Reload cache.</div>';
+      '<div class="banner warn">The cache does not match the database. Go to System and click Reload cache.</div>';
     const fbWarn = overview.feedback_table_mb >= overview.feedback_table_limit_mb ?
-      `<div class="banner warn">The feedback table has reached ${overview.feedback_table_mb} MB (limit ${overview.feedback_table_limit_mb} MB); log files are not accepted for now.</div>` : "";
+      `<div class="banner warn">Feedback data has reached ${overview.feedback_table_mb} MB (limit ${overview.feedback_table_limit_mb} MB); log files are not accepted for now.</div>` : "";
     const groupRows = groups.map((g) => `<tr>
         <td>${g.id}</td>
         <td><input data-g="${g.id}" data-f="name" value="${esc(g.name)}" class="cell-name"></td>
@@ -191,7 +198,7 @@
         run(async () => {
           const r = await api.call("POST", `/api/admin/publish/${el.dataset.publish}`);
           await loadData();
-          message(`Published version ${r.version}${r.cache_reloaded ? "" : " (the cache has not updated yet; reload it on the System tab)"}`);
+          message(`Published version ${r.version}${r.cache_reloaded ? "" : CACHE_STALE}`, r.cache_reloaded ? "" : "warn");
         });
       };
     });
@@ -212,8 +219,10 @@
 
   // ── App 版本 ────────────────────────────────────────────
   async function loadVersion() {
+    const mine = ++gen.version;
     await run(async () => {
       const c = await api.call("GET", "/api/admin/app-config");
+      if (mine !== gen.version) return;
       $("tab-version").innerHTML = `<div class="card">
         <p class="muted">Use required updates only for serious problems, legal conflicts or judgement-rule fixes. They only take effect on phones that are online and run the daily check.
         The reason written here is shown on the update screen.</p>
@@ -226,12 +235,13 @@
       $("cfg-save").onclick = () => {
         if (!confirm("Changes take effect immediately. Save?")) return;
         run(async () => {
-          await api.call("PUT", "/api/admin/app-config", {
+          const r = await api.call("PUT", "/api/admin/app-config", {
             min_app_version: $("cfg-min").value.trim(), force_reason: $("cfg-reason").value,
             update_url: $("cfg-url").value.trim(), dataset_notice: $("cfg-notice").value,
           });
+          message("Saved" + (r.cache_reloaded ? "" : CACHE_STALE), r.cache_reloaded ? "" : "warn");
           await loadVersion();
-        }, "Saved");
+        });
       };
     });
   }
@@ -294,14 +304,19 @@
 
   function renderLogs(logs) {
     if (!logs) return '<p class="muted">No log files (suggestions do not include logs).</p>';
-    const lines = (logs.logs || []).map((l) => {
+    // 記錄檔是手機送來的任何東西。後端開始檢查形狀之前存下的意見回饋什麼都可能有,而且每一則都要打得開
+    // (刪除鈕在這個畫面):不是陣列的 logs 不當成記錄行,不是物件的那一行原樣顯示 JSON。
+    if (typeof logs !== "object" || Array.isArray(logs)) logs = { text: toJson(logs) };
+    const lines = (Array.isArray(logs.logs) ? logs.logs : []).map((l) => {
+      if (!l || typeof l !== "object" || Array.isArray(l)) return toJson(l);
       const { t, lv, c, ...rest } = l;
-      return `${t} ${String(lv).toUpperCase().padEnd(5)} ${c} ${Object.keys(rest).length ? JSON.stringify(rest) : ""}`;
+      return `${t} ${String(lv).toUpperCase().padEnd(5)} ${c} ${Object.keys(rest).length ? toJson(rest) : ""}`;
     });
     return `<h4>Logs (${lines.length} lines)</h4><pre class="log">${esc(lines.join("\n"))}</pre>
-      ${logs.exit_reasons && logs.exit_reasons.length ? `<h4>Last exit reasons</h4><pre class="log">${esc(JSON.stringify(logs.exit_reasons, null, 1))}</pre>` : ""}
-      ${logs.native_crash ? `<h4>Native crash</h4><pre class="log">${esc(logs.native_crash)}</pre>` : ""}
-      ${logs.logcat ? `<h4>logcat excerpt</h4><pre class="log">${esc(logs.logcat)}</pre>` : ""}
+      ${logs.exit_reasons && logs.exit_reasons.length ? `<h4>Last exit reasons</h4><pre class="log">${esc(toJson(logs.exit_reasons, 1))}</pre>` : ""}
+      ${logs.logs !== undefined && !Array.isArray(logs.logs) ? `<pre class="log">${esc(toJson(logs.logs))}</pre>` : ""}
+      ${logs.native_crash ? `<h4>Native crash</h4><pre class="log">${esc(typeof logs.native_crash === "string" ? logs.native_crash : toJson(logs.native_crash))}</pre>` : ""}
+      ${logs.logcat ? `<h4>logcat excerpt</h4><pre class="log">${esc(typeof logs.logcat === "string" ? logs.logcat : toJson(logs.logcat))}</pre>` : ""}
       ${logs.text ? `<pre class="log">${esc(logs.text)}</pre>` : ""}`;
   }
 
@@ -322,7 +337,7 @@
           <button id="fb-save" class="primary">Save</button>
           <button id="fb-delete" class="danger">Delete</button>
         </div>
-        <h4>Snapshot</h4><pre class="log">${esc(JSON.stringify(f.snapshot, null, 1))}</pre>
+        <h4>Snapshot</h4><pre class="log">${esc(toJson(f.snapshot, 1))}</pre>
         ${renderLogs(f.logs)}
       </div>`;
       $("fb-close").onclick = () => { $("fb-detail").innerHTML = ""; };
@@ -340,8 +355,10 @@
 
   // ── 管理員 ──────────────────────────────────────────────
   async function loadAdmins() {
+    const mine = ++gen.admins;
     await run(async () => {
       const data = await api.call("GET", "/api/admin/admins");
+      if (mine !== gen.admins) return;
       $("tab-admins").innerHTML = `<div class="card">
         <table><thead><tr><th>Email</th><th>Note</th><th></th></tr></thead><tbody>
         ${data.admins.map((a) => `<tr><td>${esc(a.email)}</td><td>${esc(a.note)}</td>
@@ -364,7 +381,8 @@
 
   // ── 操作紀錄 ────────────────────────────────────────────
   // 只能看:誰在什麼時候做了什麼、對哪一筆、結果如何。後端(router-backend 的 shared/audit_log.py)記下
-  // 這個後台的每一次修改(不論成功與否)與認得出帳號的拒絕,保留 180 天;不記內容與 IP。
+  // 這個後台的每一次修改(不論成功與否)、認得出帳號的拒絕,以及每一次打開單則意見回饋,保留 180 天;
+  // 不記內容與 IP。
   // 動作是後端路由的名稱(apps/mama_fufood/admin_routes.py 的函式名稱);不認得的原樣顯示。
   const AUDIT_ACTIONS = {
     login: "Signed in", logout_all: "Signed out everywhere",
@@ -372,7 +390,7 @@
     create_food: "Food added", update_food: "Food changed", delete_food: "Food deleted",
     create_unit: "Unit added", update_unit: "Unit changed", delete_unit: "Unit deleted",
     publish: "Shared data published", reload_cache: "Cache reloaded", put_app_config: "App version settings changed",
-    update_feedback: "Feedback updated", delete_feedback: "Feedback deleted", delete_feedback_by_email: "Personal data deletion request",
+    get_feedback: "Feedback opened", update_feedback: "Feedback updated", delete_feedback: "Feedback deleted", delete_feedback_by_email: "Personal data deletion request",
     add_admin: "Admin added", remove_admin: "Admin removed",
   };
   const AUDIT_RESULTS = { ok: "OK", denied: "Denied", failed: "Failed" };
@@ -416,10 +434,12 @@
       const db = Object.entries(o.releases).map(([k, v]) => `${k}=${v.version}`).join(", ");
       $("tab-system").innerHTML = `<div class="card">
         <p>Cache versions: ${esc(cache)}<br>Database versions: ${esc(db)}<br>
+        App version settings in the cache: changed ${esc(o.cache.loaded ? fmtTime(o.cache.app_config_updated_at) : "not loaded yet")}<br>
+        App version settings in the database: changed ${esc(fmtTime(o.app_config_updated_at))}<br>
         ${o.cache_consistent ? '<span class="ok">Consistent</span>' : '<span class="warn">Inconsistent</span>'}
         <span class="muted">(cache loaded at ${esc(fmtTime(o.cache.loaded_at))})</span></p>
         <button id="reload-cache">Reload cache</button>
-        <p class="muted">If the data was ever changed directly with SQL, click this button or restart the backend. Backend version: ${esc(o.commit || "local")}</p>
+        <p class="muted">If the data was ever changed directly with SQL, click this button or restart the backend.</p>
       </div>
       <div class="card"><h3 style="margin-top:0">Export format definitions (released with the backend code; read-only)</h3>
         ${f.formats.map((x) => `<details><summary>Version ${x.format_version} (${esc(x.status)}, minimum App ${esc(x.min_app_version)})</summary>
