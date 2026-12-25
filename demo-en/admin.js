@@ -22,6 +22,8 @@
   const toJson = (value, indent) => {
     try { return JSON.stringify(value, null, indent); } catch { return "(nested too deeply to show)"; }
   };
+  // 手機送來的值轉成文字。物件自己的 toString 不是函式時,直接用 String() 會丟錯誤。
+  const asText = (value) => (typeof value === "string" ? value : String(toJson(value)));
   let overview = null;
   let foodGroup = null;
   // 每次載入都拿一個序號;慢的舊回應回來時,序號已經不是最新的就丟掉,不蓋掉新的畫面
@@ -228,7 +230,7 @@
         The reason written here is shown on the update screen.</p>
         <p><label>Minimum App version (x.y.z)<br><input id="cfg-min" value="${esc(c.min_app_version)}"></label></p>
         <p><label>Reason for the required update<br><textarea id="cfg-reason" maxlength="300">${esc(c.force_reason)}</textarea></label></p>
-        <p><label>Update link (https://; can be left empty before release)<br><input id="cfg-url" value="${esc(c.update_url)}" style="width:100%"></label></p>
+        <p><label>Update link (the app's website or GitHub release; can be left empty)<br><input id="cfg-url" value="${esc(c.update_url)}" style="width:100%"></label></p>
         <p><label>"New App version needed" notice<br><input id="cfg-notice" value="${esc(c.dataset_notice)}" style="width:100%"></label></p>
         <p class="muted">Last changed: ${esc(fmtTime(c.updated_at))} ${esc(c.updated_by)}</p>
         <button id="cfg-save" class="primary">Save</button></div>`;
@@ -310,14 +312,14 @@
     const lines = (Array.isArray(logs.logs) ? logs.logs : []).map((l) => {
       if (!l || typeof l !== "object" || Array.isArray(l)) return toJson(l);
       const { t, lv, c, ...rest } = l;
-      return `${t} ${String(lv).toUpperCase().padEnd(5)} ${c} ${Object.keys(rest).length ? toJson(rest) : ""}`;
+      return `${asText(t)} ${asText(lv).toUpperCase().padEnd(5)} ${asText(c)} ${Object.keys(rest).length ? toJson(rest) : ""}`;
     });
     return `<h4>Logs (${lines.length} lines)</h4><pre class="log">${esc(lines.join("\n"))}</pre>
       ${logs.exit_reasons && logs.exit_reasons.length ? `<h4>Last exit reasons</h4><pre class="log">${esc(toJson(logs.exit_reasons, 1))}</pre>` : ""}
       ${logs.logs !== undefined && !Array.isArray(logs.logs) ? `<pre class="log">${esc(toJson(logs.logs))}</pre>` : ""}
-      ${logs.native_crash ? `<h4>Native crash</h4><pre class="log">${esc(typeof logs.native_crash === "string" ? logs.native_crash : toJson(logs.native_crash))}</pre>` : ""}
-      ${logs.logcat ? `<h4>logcat excerpt</h4><pre class="log">${esc(typeof logs.logcat === "string" ? logs.logcat : toJson(logs.logcat))}</pre>` : ""}
-      ${logs.text ? `<pre class="log">${esc(logs.text)}</pre>` : ""}`;
+      ${logs.native_crash ? `<h4>Native crash</h4><pre class="log">${esc(asText(logs.native_crash))}</pre>` : ""}
+      ${logs.logcat ? `<h4>logcat excerpt</h4><pre class="log">${esc(asText(logs.logcat))}</pre>` : ""}
+      ${logs.text ? `<pre class="log">${esc(asText(logs.text))}</pre>` : ""}`;
   }
 
   async function showFeedback(id) {
@@ -390,7 +392,7 @@
     create_food: "Food added", update_food: "Food changed", delete_food: "Food deleted",
     create_unit: "Unit added", update_unit: "Unit changed", delete_unit: "Unit deleted",
     publish: "Shared data published", reload_cache: "Cache reloaded", put_app_config: "App version settings changed",
-    get_feedback: "Feedback opened", update_feedback: "Feedback updated", delete_feedback: "Feedback deleted", delete_feedback_by_email: "Personal data deletion request",
+    list_feedback: "Feedback list opened", get_feedback: "Feedback opened", update_feedback: "Feedback updated", delete_feedback: "Feedback deleted", delete_feedback_by_email: "Personal data deletion request",
     add_admin: "Admin added", remove_admin: "Admin removed",
   };
   const AUDIT_RESULTS = { ok: "OK", denied: "Denied", failed: "Failed" };

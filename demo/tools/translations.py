@@ -173,7 +173,7 @@ ADMIN = [
     ("畫面上會顯示這裡寫的原因。", "The reason written here is shown on the update screen."),
     ("最低可用 App 版本（x.y.z）", "Minimum App version (x.y.z)"),
     ("強制更新的原因", "Reason for the required update"),
-    ("更新連結（https://，上架前可以留空）", "Update link (https://; can be left empty before release)"),
+    ("更新連結（App 的網站或 GitHub Release，可以留空）", "Update link (the app's website or GitHub release; can be left empty)"),
     ("「需要新版 App」的通知文字", "\"New App version needed\" notice"),
     ("最後修改：", "Last changed: "),
     (">儲存</button>", ">Save</button>"),
@@ -256,7 +256,7 @@ ADMIN = [
     ('publish: "發布公用資料", reload_cache: "重新載入快取", put_app_config: "修改 App 版本設定"',
      'publish: "Shared data published", reload_cache: "Cache reloaded", put_app_config: "App version settings changed"'),
     # delete_feedback_by_email 的「個資刪除請求」已經由上面意見回饋那一段換成英文。
-    ('get_feedback: "查看意見回饋"', 'get_feedback: "Feedback opened"'),
+    ('list_feedback: "查看意見回饋清單", get_feedback: "查看意見回饋"', 'list_feedback: "Feedback list opened", get_feedback: "Feedback opened"'),
     ('update_feedback: "更新意見回饋", delete_feedback: "刪除意見回饋"',
      'update_feedback: "Feedback updated", delete_feedback: "Feedback deleted"'),
     ('add_admin: "新增管理員", remove_admin: "移除管理員"', 'add_admin: "Admin added", remove_admin: "Admin removed"'),
