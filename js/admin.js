@@ -21,6 +21,8 @@
   const toJson = (value, indent) => {
     try { return JSON.stringify(value, null, indent); } catch { return "（內容巢狀太深，無法顯示）"; }
   };
+  // 手機送來的值轉成文字。物件自己的 toString 不是函式時,直接用 String() 會丟錯誤。
+  const asText = (value) => (typeof value === "string" ? value : String(toJson(value)));
   let overview = null;
   let foodGroup = null;
   // 每次載入都拿一個序號;慢的舊回應回來時,序號已經不是最新的就丟掉,不蓋掉新的畫面
@@ -227,7 +229,7 @@
         畫面上會顯示這裡寫的原因。</p>
         <p><label>最低可用 App 版本（x.y.z）<br><input id="cfg-min" value="${esc(c.min_app_version)}"></label></p>
         <p><label>強制更新的原因<br><textarea id="cfg-reason" maxlength="300">${esc(c.force_reason)}</textarea></label></p>
-        <p><label>更新連結（https://，上架前可以留空）<br><input id="cfg-url" value="${esc(c.update_url)}" style="width:100%"></label></p>
+        <p><label>更新連結（App 的網站或 GitHub Release，可以留空）<br><input id="cfg-url" value="${esc(c.update_url)}" style="width:100%"></label></p>
         <p><label>「需要新版 App」的通知文字<br><input id="cfg-notice" value="${esc(c.dataset_notice)}" style="width:100%"></label></p>
         <p class="muted">最後修改：${esc(fmtTime(c.updated_at))} ${esc(c.updated_by)}</p>
         <button id="cfg-save" class="primary">儲存</button></div>`;
@@ -309,14 +311,14 @@
     const lines = (Array.isArray(logs.logs) ? logs.logs : []).map((l) => {
       if (!l || typeof l !== "object" || Array.isArray(l)) return toJson(l);
       const { t, lv, c, ...rest } = l;
-      return `${t} ${String(lv).toUpperCase().padEnd(5)} ${c} ${Object.keys(rest).length ? toJson(rest) : ""}`;
+      return `${asText(t)} ${asText(lv).toUpperCase().padEnd(5)} ${asText(c)} ${Object.keys(rest).length ? toJson(rest) : ""}`;
     });
     return `<h4>記錄檔（${lines.length} 行）</h4><pre class="log">${esc(lines.join("\n"))}</pre>
       ${logs.exit_reasons && logs.exit_reasons.length ? `<h4>上次結束原因</h4><pre class="log">${esc(toJson(logs.exit_reasons, 1))}</pre>` : ""}
       ${logs.logs !== undefined && !Array.isArray(logs.logs) ? `<pre class="log">${esc(toJson(logs.logs))}</pre>` : ""}
-      ${logs.native_crash ? `<h4>原生層當機</h4><pre class="log">${esc(typeof logs.native_crash === "string" ? logs.native_crash : toJson(logs.native_crash))}</pre>` : ""}
-      ${logs.logcat ? `<h4>logcat 摘錄</h4><pre class="log">${esc(typeof logs.logcat === "string" ? logs.logcat : toJson(logs.logcat))}</pre>` : ""}
-      ${logs.text ? `<pre class="log">${esc(logs.text)}</pre>` : ""}`;
+      ${logs.native_crash ? `<h4>原生層當機</h4><pre class="log">${esc(asText(logs.native_crash))}</pre>` : ""}
+      ${logs.logcat ? `<h4>logcat 摘錄</h4><pre class="log">${esc(asText(logs.logcat))}</pre>` : ""}
+      ${logs.text ? `<pre class="log">${esc(asText(logs.text))}</pre>` : ""}`;
   }
 
   async function showFeedback(id) {
@@ -389,7 +391,7 @@
     create_food: "新增食材", update_food: "修改食材", delete_food: "刪除食材",
     create_unit: "新增單位", update_unit: "修改單位", delete_unit: "刪除單位",
     publish: "發布公用資料", reload_cache: "重新載入快取", put_app_config: "修改 App 版本設定",
-    get_feedback: "查看意見回饋", update_feedback: "更新意見回饋", delete_feedback: "刪除意見回饋", delete_feedback_by_email: "個資刪除請求",
+    list_feedback: "查看意見回饋清單", get_feedback: "查看意見回饋", update_feedback: "更新意見回饋", delete_feedback: "刪除意見回饋", delete_feedback_by_email: "個資刪除請求",
     add_admin: "新增管理員", remove_admin: "移除管理員",
   };
   const AUDIT_RESULTS = { ok: "成功", denied: "被拒", failed: "失敗" };
