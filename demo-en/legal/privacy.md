@@ -1,6 +1,6 @@
 > **This English translation is provided for demonstration only. If it differs from the Traditional Chinese version, the Traditional Chinese version prevails.**
 
-Effective date: December 20, 2026
+Effective date: December 26, 2026
 
 ## In one sentence
 
@@ -51,7 +51,7 @@ In addition, our hosting provider (Render) keeps connection records in its syste
 
 After you tap "Send", the App first lists the items to be sent, and nothing is sent until you tap "Confirm and send".
 
-- **Always sent**: your email address (taken from the sign-in pass and used to reply to you; this is the only personal data in feedback), the description you write, the feedback number, your phone's time and time zone, an install ID (a random code generated the first time the App opens, used to tell apart different phones on the same account), the App version and shared data versions, a settings summary (week start day, theme, cloud switches and sign-in status, plus counts such as the number of babies, records, photos and pending uploads; no baby names or record contents), and your phone model and system version.
+- **Always sent**: your email address (taken from the sign-in pass and used to reply to you; this is the only personal data in feedback), the description you write, the feedback number, your phone's time and time zone, an install ID (a random code generated the first time the App opens, used to tell apart different phones on the same account), the App version and shared data versions, a settings summary (week start day, theme, cloud switches and sign-in status, plus counts such as the number of babies, records, photos and pending uploads; no baby names or record contents), your phone model and system version, your screen size and pixel density, the system text size, whether dark mode is on, and your phone's language setting.
 - **Also sent when you choose "Report a problem"**: phone status (for example, free storage, battery level and network type), cloud sync status, usage logs from the last 7 days, the reason the App last ended abnormally, crash details from the last 7 days (the program's error messages), and an excerpt of the App's own system logs. These logs **contain no baby names, notes or record contents**. Any email address, sign-in credential, file name, baby name or IP address that appears in the logs is masked before sending.
 - **Never sent**: screenshots, photos, location, IP address.
 - We keep your description exactly as written, so please do not include personal data such as your baby's full name.
