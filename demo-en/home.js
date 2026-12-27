@@ -24,7 +24,7 @@
   }
 
   // 介紹與三份文件用頁籤切換,不換頁。網址帶 ?doc=privacy 這類參數時直接打開那一份,
-  // 切換頁籤時也更新網址,方便複製連結。legal.html 仍保留給 App 與 Google 同意畫面的連結用。
+  // 切換頁籤時也更新網址,方便複製連結。legal.html 仍保留給 Google 同意畫面的連結用。
   const DOCS = { terms: "Terms of Use", privacy: "Privacy Policy", judgement_guide: "How Results Are Determined" };
   const loaded = {};
   async function showTab(doc) {
@@ -36,6 +36,10 @@
     document.title = doc ? DOCS[doc] + " - mama-fufood" : "mama-fufood";
     history.replaceState(null, "", doc ? "?doc=" + doc : location.pathname);
     if (!doc) return;
+    // 還停在這個頁籤才畫上去:載入得慢的那一份,不論成功或失敗,都不能蓋掉後來打開的頁籤。
+    const show = (html) => {
+      if (!$("doc").hidden && document.querySelector("#tabs button.active").dataset.doc === doc) $("doc").innerHTML = html;
+    };
     if (!loaded[doc]) {
       $("doc").innerHTML = '<p class="muted">Loading…</p>';
       try {
@@ -43,11 +47,10 @@
         if (!r.ok) throw new Error();
         loaded[doc] = window.renderMarkdown(await r.text());
       } catch (e) {
-        $("doc").innerHTML = "<p>Couldn't load this page. Please refresh.</p>";
-        return;
+        return show("<p>Couldn't load this page. Please refresh.</p>");
       }
     }
-    $("doc").innerHTML = loaded[doc];
+    show(loaded[doc]);
   }
   $("tabs").onclick = (ev) => {
     const b = ev.target.closest("button");

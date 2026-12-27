@@ -129,8 +129,13 @@ th { font-weight: 500; color: var(--text2); font-size: 13px; }
 /* 公用資料的兩行(副食品清單、單位)各有一組按鈕,行與行之間留開,按鈕才不會黏在一起。 */
 .release-line + .release-line { margin-top: 12px; }
 /* 表單列裡的文字欄位:撐滿剩下的寬度,窄螢幕時至少保留能看清楚內容的寬度(放不下就換行)。 */
-.field-name { flex: 1 1 12em; min-width: 10em; }
+.field-name { flex: 1 1 14em; min-width: 11.5em; }
 .field-emoji { flex: 0 0 4.5em; width: 4.5em; text-align: center; }
+/* 有名稱的欄位:名稱在上、欄位在下。同一列的按鈕與文字對齊欄位的底部。 */
+.field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }
+.field > input, .field > select { flex: none; font-size: 15px; }
+.fields { align-items: flex-end; }
+.fields > .muted { padding-bottom: 9px; }
 .cell-name { width: 100%; min-width: 7em; box-sizing: border-box; }
 .cell-sort { width: 5em; }
 .pill { display: inline-block; border-radius: 999px; padding: 0 10px; background: var(--surface2); font-size: 12px; }
