@@ -20,7 +20,7 @@
 | 頁面 | 內容 |
 |---|---|
 | `index.html` | 首頁：App 的介紹、「你的資料只在你手上」的說明、下載最新版（GitHub Release 上的 APK）。上方的頁籤可以在同一頁切換到使用者條款、隱私權政策、判斷邏輯說明（網址會帶 `?doc=`，可以直接分享）。右上角可以用 Google 登入：一般使用者登入沒有作用；管理員登入後才出現「管理後台」的入口。 |
-| `legal.html?doc=terms` / `privacy` / `judgement_guide` | 使用者條款、隱私權政策、判斷邏輯說明的單獨頁面，內容和首頁頁籤是同一份。App 與 Google 同意畫面連的是這個網址；隱私權政策的公開網址，將來上架時要填進 Google Play。 |
+| `legal.html?doc=terms` / `privacy` / `judgement_guide` | 使用者條款、隱私權政策、判斷邏輯說明的單獨頁面，內容和首頁頁籤是同一份。Google 同意畫面連的是這個網址；隱私權政策的公開網址，將來上架時要填進 Google Play。 |
 | `admin.html` | 管理後台，六個分頁：公用資料（食材清單與單位的編輯、發布）、App 版本（強制更新門檻與提示文字）、意見回饋、管理員、操作紀錄（只能看）、系統（快取與資料庫的版本、重新載入快取、登出所有裝置）。 |
 
 另外有示範版（`demo/` 中文、`demo-en/` 英文）：畫面和正式版一樣，但不送任何請求到後端，細節見 `demo/README.md`。
@@ -58,7 +58,7 @@ mama-fufood/                     ← meta-repo，本身不部署
 Google 的 ID Token 大約一小時就過期，不能當長期憑證，否則後台開著超過一小時就會在操作中途失效。所以：
 
 - 管理員登入時，網頁把 Google 的憑證送到後端，後端驗證後發一張我們自己的 session token；之後的請求都帶這張（`js/api.js`）。
-- session token 存在這個瀏覽器的 `localStorage`，關掉分頁、重新整理都還是登入狀態；滑動式有效期，連續 90 天沒用才過期。後端回 401 時就清掉，讓使用者重新登入。
+- session token 存在這個瀏覽器的 `localStorage`，關掉分頁、重新整理都還是登入狀態；滑動式有效期，連續 90 天沒用就過期，而且不論多常用，登入 180 天後都要重新登入。後端回 401 時就清掉，讓使用者重新登入。
 - 首頁的 Google 登入，憑證只送到後端確認是不是管理員，用完即丟（隱私權政策寫明）。
 - 「系統」分頁有「登出所有裝置」：這個帳號在所有瀏覽器上的後台 session 一次失效（包含這一台），懷疑登入狀態外流時用。
 - 「操作紀錄」分頁只能看：後台的每一次修改（不論成功與否）與被拒絕的請求，記下時間、帳號、動作、對象與結果（後端保留 180 天，不記內容與 IP）。
@@ -207,7 +207,7 @@ Three kinds of pages:
 | Page | Content |
 |---|---|
 | `index.html` | Home: an introduction to the app, an explanation that "your data stays with you", and a download link for the latest version (the APK on GitHub Releases). Tabs at the top switch, on the same page, to the terms of use, privacy policy and judgement logic (the URL carries `?doc=`, so it can be shared directly). Google sign-in is at the top right: it does nothing for regular users; only after an admin signs in does the "Admin console" entry appear. |
-| `legal.html?doc=terms` / `privacy` / `judgement_guide` | Standalone pages for the terms of use, privacy policy and judgement logic, with the same content as the home page tabs. The app and the Google consent screen link to these URLs; the privacy policy's public URL will go into Google Play when the app is listed. |
+| `legal.html?doc=terms` / `privacy` / `judgement_guide` | Standalone pages for the terms of use, privacy policy and judgement logic, with the same content as the home page tabs. The Google consent screen links to these URLs; the privacy policy's public URL will go into Google Play when the app is listed. |
 | `admin.html` | The admin console, with six tabs: Public data (editing and publishing the food list and units), App version (forced-update threshold and message), Feedback, Admins, Audit log (read-only), System (cache and database versions, reloading the cache, signing out all devices). |
 
 There is also a demo (`demo/` in Chinese, `demo-en/` in English): it looks the same as the real site but sends no requests to the backend; see `demo/README.md` for details.
@@ -245,7 +245,7 @@ All three pages have a content security policy (`Content-Security-Policy`) in `<
 A Google ID Token expires in about an hour and can't serve as a long-lived credential, or the admin console would fail mid-task after being open for over an hour. So:
 
 - When an admin signs in, the page sends Google's credential to the backend, which verifies it and issues our own session token; every later request carries that token (`js/api.js`).
-- The session token is kept in this browser's `localStorage`, so closing the tab or reloading keeps you signed in; it has a sliding expiry and only expires after 90 days without use. When the backend answers 401, it's cleared and the user signs in again.
+- The session token is kept in this browser's `localStorage`, so closing the tab or reloading keeps you signed in; it has a sliding expiry of 90 days without use, and ends 180 days after signing in however often it is used. When the backend answers 401, it's cleared and the user signs in again.
 - For the home page's Google sign-in, the credential is only sent to the backend to check whether the user is an admin and is then discarded (stated in the privacy policy).
 - The "System" tab has "Sign out all devices": every admin session of this account in every browser (including this one) becomes invalid at once, for when a sign-in may have leaked.
 - The "Audit log" tab is read-only: every change in the console (successful or not) and every refused request is recorded with the time, account, action, target and result (kept by the backend for 180 days, without content or IP).

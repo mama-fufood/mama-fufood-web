@@ -24,6 +24,9 @@
   };
   // 手機送來的值轉成文字。物件自己的 toString 不是函式時,直接用 String() 會丟錯誤。
   const asText = (value) => (typeof value === "string" ? value : String(toJson(value)));
+  // 排序序號:0~100000 的整數(和後端的規則一樣),不合的回 null。不用 parseInt:它會把「12abc」當成 12。
+  const SORT_RULE = "Order must be a whole number from 0 to 100000";
+  const sortNumber = (text) => (/^\d+$/.test(text) && Number(text) <= 100000 ? Number(text) : null);
   let overview = null;
   let foodGroup = null;
   // 每次載入都拿一個序號;慢的舊回應回來時,序號已經不是最新的就丟掉,不蓋掉新的畫面
@@ -122,26 +125,26 @@
       `<div class="banner warn">Feedback data has reached ${overview.feedback_table_mb} MB (limit ${overview.feedback_table_limit_mb} MB); log files are not accepted for now.</div>` : "";
     const groupRows = groups.map((g) => `<tr>
         <td>${g.id}</td>
-        <td><input data-g="${g.id}" data-f="name" value="${esc(g.name)}" class="cell-name"></td>
-        <td><input data-g="${g.id}" data-f="emoji" value="${esc(g.emoji)}" class="field-emoji"></td>
-        <td><input data-g="${g.id}" data-f="sort" value="${g.sort}" class="cell-sort" inputmode="numeric"></td>
+        <td><input data-g="${g.id}" data-f="name" aria-label="Name" value="${esc(g.name)}" class="cell-name"></td>
+        <td><input data-g="${g.id}" data-f="emoji" aria-label="Icon" value="${esc(g.emoji)}" class="field-emoji"></td>
+        <td><input data-g="${g.id}" data-f="sort" aria-label="Order" value="${g.sort}" class="cell-sort" inputmode="numeric"></td>
         <td><label><input type="checkbox" data-g="${g.id}" data-f="disabled" ${g.disabled ? "checked" : ""}> Disabled</label></td>
         <td>${g.published ? '<span class="muted">Published</span>' : `<button data-del-group="${g.id}" class="danger">Delete</button>`}</td>
       </tr>`).join("");
     const foods = d.foods.filter((f) => f.group_id === foodGroup);
     const foodRows = foods.map((f) => `<tr>
         <td>${f.id}</td>
-        <td><input data-food="${f.id}" data-f="name" value="${esc(f.name)}" class="cell-name"></td>
-        <td><input data-food="${f.id}" data-f="emoji" value="${esc(f.emoji)}" class="field-emoji"></td>
-        <td><input data-food="${f.id}" data-f="sort" value="${f.sort}" class="cell-sort" inputmode="numeric"></td>
-        <td><select data-food="${f.id}" data-f="group_id">${groups.map((g) => `<option value="${g.id}" ${g.id === f.group_id ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select></td>
+        <td><input data-food="${f.id}" data-f="name" aria-label="Name" value="${esc(f.name)}" class="cell-name"></td>
+        <td><input data-food="${f.id}" data-f="emoji" aria-label="Icon" value="${esc(f.emoji)}" class="field-emoji"></td>
+        <td><input data-food="${f.id}" data-f="sort" aria-label="Order" value="${f.sort}" class="cell-sort" inputmode="numeric"></td>
+        <td><select data-food="${f.id}" data-f="group_id" aria-label="Group">${groups.map((g) => `<option value="${g.id}" ${g.id === f.group_id ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select></td>
         <td><label><input type="checkbox" data-food="${f.id}" data-f="disabled" ${f.disabled ? "checked" : ""}> Disabled</label></td>
         <td>${f.published ? '<span class="muted">Published</span>' : `<button data-del-food="${f.id}" class="danger">Delete</button>`}</td>
       </tr>`).join("");
     const unitRows = d.units.map((u) => `<tr>
         <td>${u.id}</td>
-        <td><input data-unit="${u.id}" data-f="name" value="${esc(u.name)}" class="cell-name"></td>
-        <td><input data-unit="${u.id}" data-f="sort" value="${u.sort}" class="cell-sort" inputmode="numeric"></td>
+        <td><input data-unit="${u.id}" data-f="name" aria-label="Name" value="${esc(u.name)}" class="cell-name"></td>
+        <td><input data-unit="${u.id}" data-f="sort" aria-label="Order" value="${u.sort}" class="cell-sort" inputmode="numeric"></td>
         <td><label><input type="radio" name="default-unit" data-unit="${u.id}" data-f="default" ${u.default ? "checked" : ""}> Default</label></td>
         <td><label><input type="checkbox" data-unit="${u.id}" data-f="disabled" ${u.disabled ? "checked" : ""}> Disabled</label></td>
         <td>${u.published ? '<span class="muted">Published</span>' : `<button data-del-unit="${u.id}" class="danger">Delete</button>`}</td>
@@ -155,23 +158,24 @@
       </div>
       <div class="card"><h3 style="margin-top:0">Groups</h3>
         <div class="scroll-x"><table><thead><tr><th>ID</th><th>Name</th><th>Icon</th><th>Order</th><th></th><th></th></tr></thead><tbody>${groupRows}</tbody></table></div>
-        <div class="row" style="margin-top:8px"><input id="new-group-name" class="field-name" placeholder="Group name"><input id="new-group-emoji" class="field-emoji" placeholder="🍚"><button id="add-group">Add group</button></div>
+        <div class="row fields" style="margin-top:8px"><label class="field field-name">Group name<input id="new-group-name"></label><label class="field">Icon<input id="new-group-emoji" class="field-emoji" placeholder="🍚"></label><button id="add-group">Add group</button></div>
       </div>
       <div class="card"><h3 style="margin-top:0">Foods</h3>
-        <div class="row"><span class="muted">Group:</span><select id="food-group">${groups.map((g) => `<option value="${g.id}" ${g.id === foodGroup ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select></div>
+        <label class="row"><span class="muted">Group:</span><select id="food-group">${groups.map((g) => `<option value="${g.id}" ${g.id === foodGroup ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select></label>
         <div class="scroll-x"><table><thead><tr><th>ID</th><th>Name</th><th>Icon</th><th>Order</th><th>Group</th><th></th><th></th></tr></thead><tbody>${foodRows}</tbody></table></div>
-        <div class="row" style="margin-top:8px"><input id="new-food-name" class="field-name" placeholder="Food name"><input id="new-food-emoji" class="field-emoji" placeholder="🍎"><button id="add-food">Add to this group</button></div>
+        <div class="row fields" style="margin-top:8px"><label class="field field-name">Food name (up to 3 characters)<input id="new-food-name"></label><label class="field">Icon<input id="new-food-emoji" class="field-emoji" placeholder="🍎"></label><button id="add-food">Add to this group</button></div>
       </div>
       <div class="card"><h3 style="margin-top:0">Units</h3>
         <div class="scroll-x"><table><thead><tr><th>ID</th><th>Name</th><th>Order</th><th></th><th></th><th></th></tr></thead><tbody>${unitRows}</tbody></table></div>
-        <div class="row" style="margin-top:8px"><input id="new-unit-name" class="field-name" placeholder="Unit name"><button id="add-unit">Add unit</button></div>
+        <div class="row fields" style="margin-top:8px"><label class="field field-name">Unit name<input id="new-unit-name"></label><button id="add-unit">Add unit</button></div>
       </div>`;
     bindData();
   }
 
   function fieldValue(el) {
     if (el.type === "checkbox" || el.type === "radio") return el.checked;
-    if (el.dataset.f === "sort" || el.dataset.f === "group_id") return parseInt(el.value, 10);
+    if (el.dataset.f === "sort") return sortNumber(el.value.trim());
+    if (el.dataset.f === "group_id") return parseInt(el.value, 10);
     return el.value;
   }
 
@@ -181,8 +185,10 @@
       el.onchange = () => {
         const kind = el.dataset.g ? "groups" : el.dataset.food ? "foods" : "units";
         const id = el.dataset.g || el.dataset.food || el.dataset.unit;
+        const value = fieldValue(el);
+        if (value === null) return message(SORT_RULE, "warn");
         run(async () => {
-          await api.call("PATCH", `/api/admin/${kind}/${id}`, { [el.dataset.f]: fieldValue(el) });
+          await api.call("PATCH", `/api/admin/${kind}/${id}`, { [el.dataset.f]: value });
           await loadData();
         }, "Saved as draft");
       };
@@ -258,14 +264,23 @@
       const q = new URLSearchParams(Object.entries(feedbackFilters).filter(([, v]) => v)).toString();
       const data = await api.call("GET", "/api/admin/feedback?" + q);
       if (mine !== gen.feedback) return;
+      // 篩選的版本或機型已經沒有任何意見回饋(最後一則剛被刪掉)時,選單裡沒有它,畫面會寫「全部」、
+      // 清單卻是空的。這時真的回到全部。
+      const gone = [["app_version", data.app_versions], ["device_model", data.device_models]]
+        .filter(([key, values]) => feedbackFilters[key] && !values.includes(feedbackFilters[key]));
+      if (gone.length) {
+        for (const [key] of gone) feedbackFilters[key] = "";
+        feedbackFilters.page = 1;
+        return loadFeedback();
+      }
       const opt = (values, labels, current) => '<option value="">All</option>' +
         values.map((v) => `<option value="${esc(v)}" ${v === current ? "selected" : ""}>${esc(labels ? labels[v] : v)}</option>`).join("");
       $("tab-feedback").innerHTML = `<div class="card">
-          <div class="row">
-            <select id="f-kind">${opt(Object.keys(KIND), KIND, feedbackFilters.kind)}</select>
-            <select id="f-status">${opt(Object.keys(STATUS), STATUS, feedbackFilters.status)}</select>
-            <select id="f-ver">${opt(data.app_versions, null, feedbackFilters.app_version)}</select>
-            <select id="f-model">${opt(data.device_models, null, feedbackFilters.device_model)}</select>
+          <div class="row fields">
+            <label class="field">Type<select id="f-kind">${opt(Object.keys(KIND), KIND, feedbackFilters.kind)}</select></label>
+            <label class="field">Status<select id="f-status">${opt(Object.keys(STATUS), STATUS, feedbackFilters.status)}</select></label>
+            <label class="field">Version<select id="f-ver">${opt(data.app_versions, null, feedbackFilters.app_version)}</select></label>
+            <label class="field">Model<select id="f-model">${opt(data.device_models, null, feedbackFilters.device_model)}</select></label>
             <span class="muted">${data.total} total (kept up to 90 days)</span>
           </div>
           <div class="scroll-x"><table><thead><tr><th>Time</th><th>Type</th><th>Status</th><th>Description</th><th>Version</th><th>Model</th></tr></thead><tbody>
@@ -282,7 +297,7 @@
         <div id="fb-detail"></div>
         <div class="card"><h3 style="margin-top:0">Personal data deletion request</h3>
           <p class="muted">Delete all feedback from one email address (Privacy Policy, Section 7).</p>
-          <div class="row"><input id="del-email" class="field-name" placeholder="email@example.com"><button id="del-email-btn" class="danger">Delete all</button></div>
+          <div class="row fields"><label class="field field-name">Email<input id="del-email" placeholder="email@example.com"></label><button id="del-email-btn" class="danger">Delete all</button></div>
         </div>`;
       const set = (k) => (ev) => { feedbackFilters[k] = ev.target.value; feedbackFilters.page = 1; loadFeedback(); };
       $("f-kind").onchange = set("kind");
@@ -304,8 +319,13 @@
     });
   }
 
-  function renderLogs(logs) {
-    if (!logs) return '<p class="muted">No log files (suggestions do not include logs).</p>';
+  function renderLogs(report) {
+    let logs = report.logs;
+    if (!logs) {
+      // 資料量已滿、放不下記錄檔的那一則,後端會在快照裡註記。
+      if (report.snapshot && report.snapshot.attachment_dropped) return '<p class="warn">Feedback storage was full, so the log files of this report were not kept.</p>';
+      return `<p class="muted">No log files${report.kind === "suggestion" ? " (suggestions do not include logs)" : ""}.</p>`;
+    }
     // 記錄檔是手機送來的任何東西。後端開始檢查形狀之前存下的意見回饋什麼都可能有,而且每一則都要打得開
     // (刪除鈕在這個畫面):不是陣列的 logs 不當成記錄行,不是物件的那一行原樣顯示 JSON。
     if (typeof logs !== "object" || Array.isArray(logs)) logs = { text: toJson(logs) };
@@ -333,14 +353,14 @@
         <p>${esc(f.description).replace(/\n/g, "<br>")}</p>
         <p class="muted">Email: ${esc(f.email)} | Received: ${esc(fmtTime(f.received_at))} | Phone time: ${esc(fmtTime(f.device_time))}<br>
         App ${esc(f.app_version)}(${esc(f.build_number)})|${esc(f.device_model)}|${esc(f.os_version)} | Install ID ${esc(f.install_id)}</p>
-        <div class="row">
-          <select id="fb-status">${Object.keys(STATUS).map((s) => `<option value="${s}" ${s === f.status ? "selected" : ""}>${STATUS[s]}</option>`).join("")}</select>
-          <input id="fb-note" class="grow" value="${esc(f.admin_note)}" placeholder="Admin note">
+        <div class="row fields">
+          <label class="field">Status<select id="fb-status">${Object.keys(STATUS).map((s) => `<option value="${s}" ${s === f.status ? "selected" : ""}>${STATUS[s]}</option>`).join("")}</select></label>
+          <label class="field grow">Admin note<input id="fb-note" value="${esc(f.admin_note)}"></label>
           <button id="fb-save" class="primary">Save</button>
           <button id="fb-delete" class="danger">Delete</button>
         </div>
         <h4>Snapshot</h4><pre class="log">${esc(toJson(f.snapshot, 1))}</pre>
-        ${renderLogs(f.logs)}
+        ${renderLogs(f)}
       </div>`;
       $("fb-close").onclick = () => { $("fb-detail").innerHTML = ""; };
       $("fb-save").onclick = () => run(async () => {
@@ -366,7 +386,7 @@
         ${data.admins.map((a) => `<tr><td>${esc(a.email)}</td><td>${esc(a.note)}</td>
           <td>${a.fixed ? '<span class="muted">Set by environment variable</span>' : `<button data-rm="${esc(a.email)}" class="danger">Remove</button>`}</td></tr>`).join("")}
         </tbody></table>
-        <div class="row" style="margin-top:8px"><input id="adm-email" class="field-name" placeholder="Email"><input id="adm-note" class="field-name" placeholder="Note"><button id="adm-add" class="primary">Add admin</button></div>
+        <div class="row fields" style="margin-top:8px"><label class="field field-name">Email<input id="adm-email"></label><label class="field field-name">Note<input id="adm-note"></label><button id="adm-add" class="primary">Add admin</button></div>
       </div>`;
       $("adm-add").onclick = () => run(async () => {
         await api.call("POST", "/api/admin/admins", { email: $("adm-email").value.trim(), note: $("adm-note").value.trim() });
@@ -387,7 +407,7 @@
   // 不記內容與 IP。
   // 動作是後端路由的名稱(apps/mama_fufood/admin_routes.py 的函式名稱);不認得的原樣顯示。
   const AUDIT_ACTIONS = {
-    login: "Signed in", logout_all: "Signed out everywhere",
+    login: "Signed in", logout: "Signed out", logout_all: "Signed out everywhere",
     create_group: "Group added", update_group: "Group changed", delete_group: "Group deleted",
     create_food: "Food added", update_food: "Food changed", delete_food: "Food deleted",
     create_unit: "Unit added", update_unit: "Unit changed", delete_unit: "Unit deleted",
