@@ -78,7 +78,16 @@ Google 的 ID Token 大約一小時就過期，不能當長期憑證，否則後
 ### 兩個人同時改，或同一個人連續改
 
 - 「App 版本」與意見回饋的狀態、備註，只送出這次改過的欄位，並附上打開時的內容（`was`）。那個欄位已經被別人改成別的內容時，後端回 409、不儲存，畫面上打的字留著。沒動過的欄位不送，所以開著很久的頁面不會把舊的內容寫回去。
-- 分組、食材、單位的每個欄位離開時各自儲存，照順序一個一個送；按「發布」會先等剛才的修改都存好，有一個沒存成功就不發布。同時送出的請求，到達的順序不一定，不排隊的話，舊的內容可能蓋掉新的，發布出去的公用資料也可能少了剛才的修改。
+- 分組、食材、單位的每個欄位離開時各自儲存，照順序一個一個送；按「發布」會先等剛才的修改、新增與刪除都做完，有一個沒成功就不發布。同時送出的請求，到達的順序不一定，不排隊的話，舊的內容可能蓋掉新的，發布出去的公用資料也可能少了剛才的修改。
+- 每存好一個，「公用資料」就用後端的資料整頁重畫。正在打字的欄位等離開了才重畫；還在存的修改、被拒絕的文字、「新增」還沒送出的內容，重畫之後放回原處。沒有存成功的文字用紅框標出來，改對了才不標；連不上後端的話，再離開一次那個欄位就會重試。勾選與選單沒有存成功時，回到實際存著的樣子，不然看起來會像存好了。
+
+### 強制更新要寫原因
+
+手機的強制更新畫面會顯示「App 版本」裡寫的原因。把最低可用版本調高，或把原本的原因清掉，而存好之後原因會是空白時，儲存前再問一次。這只是提醒，後端不擋。
+
+### 窄螢幕上的清單
+
+視窗寬度 880px 以下時，後台清單的每一列改排成一塊，不用左右捲動：標題列收起來，每一格照自己的 class 決定位置（`css/style.css` 的 `.console`），從內容看不出是什麼的欄位（排序、分組）在旁邊寫出名稱。
 
 ### 後端在休眠時
 
@@ -110,7 +119,7 @@ favicon.png、apple-touch-icon.png、icon_256.png   圖示
 ### 已知限制
 
 - 還沒有上架 Google Play：`js/config.js` 的 `playUrl` 是空的，首頁顯示「目前尚未在 Google Play 上架」。
-- 沒有自動化測試，改了之後要自己在瀏覽器上點過一次（`demo/tools/build.py` 只檢查示範版與設定的一致性）。
+- 這個 repo 裡沒有測試。網頁、管理後台與示範版的端對端測試在 [mama-fufood-playwright](https://github.com/beethoreven/mama-fufood-playwright)，改了之後到那裡跑一次（`demo/tools/build.py` 只檢查示範版與設定的一致性）。
 - 管理後台要後端醒著才能用；後端剛喚醒時，第一個動作可能要等將近一分鐘。
 - 本機預覽管理後台要用 `tools/serve_local.py`（見 SOP Part A）：它在送出時換掉後端網址、Google 用戶端與 `connect-src`，不改磁碟上的檔案。直接用 `python3 -m http.server` 預覽時，登入與後台連的是正式的設定。
 
@@ -272,7 +281,16 @@ The console reads all its data asynchronously. If you switch tabs or press reloa
 ### Two People Editing at Once, or One Person Editing Quickly
 
 - App version, and the status and note of a feedback report, send only the fields that were changed, along with what each held when the page was drawn (`was`). If someone else has changed that field to something else meanwhile, the backend answers 409 and saves nothing; what was typed stays on the page. Untouched fields aren't sent, so a page left open for a long time can't put old values back.
-- Every field of a group, food or unit saves itself when it is left, one request at a time and in order; "Publish" waits for the edits just made and doesn't go ahead if one of them failed. Requests sent together can arrive in any order: without the queue an older text could replace a newer one, or the published data could miss the last edit.
+- Every field of a group, food or unit saves itself when it is left, one request at a time and in order; "Publish" waits for the changes, additions and deletions just made and doesn't go ahead if one of them failed. Requests sent together can arrive in any order: without the queue an older text could replace a newer one, or the published data could miss the last edit.
+- After each save, "Public data" is drawn again from the backend's data. A field being typed in is left alone until the cursor leaves it; changes still being saved, text that was refused and additions not sent yet are put back after the redraw. Text that couldn't be saved gets a red outline until it is corrected; when the backend couldn't be reached, leaving that field once more tries again. A checkbox or menu that couldn't be saved goes back to what is stored, because left as it was it would look saved.
+
+### A Required Update Needs a Reason
+
+The required-update screen on phones shows the reason written under "App version". When the minimum version is raised, or the reason that was there is cleared, and the reason would end up blank, the console asks once more before saving. It's a reminder only; the backend doesn't refuse it.
+
+### Lists on a Narrow Screen
+
+In a window 880px wide or less, each row of the console's lists becomes a block, so nothing has to be scrolled sideways: the header row is hidden, each cell is placed by its class (`.console` in `css/style.css`), and fields that their content doesn't explain (order, group) have their name next to them.
 
 ### When the Backend Is Asleep
 
@@ -304,7 +322,7 @@ favicon.png, apple-touch-icon.png, icon_256.png   icons
 ### Known Limitations
 
 - Not yet on Google Play: `playUrl` in `js/config.js` is empty and the home page says "not yet available on Google Play".
-- No automated tests; after a change, click through it in a browser yourself (`demo/tools/build.py` only checks the demo and the settings for consistency).
+- This repo has no tests of its own. The end-to-end tests for the pages, the admin console and the demo are in [mama-fufood-playwright](https://github.com/beethoreven/mama-fufood-playwright); run them there after a change (`demo/tools/build.py` only checks the demo and the settings for consistency).
 - The admin console needs the backend awake; right after it wakes, the first action may take close to a minute.
 - Previewing the admin console locally uses `tools/serve_local.py` (see Setup Guide Part A): it swaps the backend URL, the Google client and `connect-src` as it serves them, without changing the files on disk. When previewing with plain `python3 -m http.server`, sign-in and the console use the production settings.
 
