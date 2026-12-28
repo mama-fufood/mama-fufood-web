@@ -26,6 +26,12 @@
   // 排序序號:0~100000 的整數(和後端的規則一樣),不合的回 null。不用 parseInt:它會把「12abc」當成 12。
   const SORT_RULE = "排序序號要是 0~100000 的整數";
   const sortNumber = (text) => (/^\d+$/.test(text) && Number(text) <= 100000 ? Number(text) : null);
+  // Whether version a (x.y.z) is newer than b. Text in another form is neither: the backend refuses it.
+  const newerVersion = (a, b) => {
+    const [x, y] = [a, b].map((text) => (/^\d+\.\d+\.\d+$/.test(text) ? text.split(".").map(Number) : null));
+    const at = x && y ? x.findIndex((n, i) => n !== y[i]) : -1;
+    return at >= 0 && x[at] > y[at];
+  };
   let overview = null;
   let foodGroup = null;
   // 每次載入都拿一個序號;慢的舊回應回來時,序號已經不是最新的就丟掉,不蓋掉新的畫面
@@ -118,44 +124,74 @@
   function releaseLine(name, label) {
     const r = overview.releases[name];
     const dirty = r.has_changes ? '<span class="pill warn">草稿有未發布的修改</span>' : '<span class="pill">和發布版本一樣</span>';
-    return `<div class="row release-line"><strong>${label}</strong><span class="muted">目前發布：${esc(r.version || "沒有")}</span>${dirty}
+    // The version is the time of publishing in UTC, so the Taipei time stands next to it.
+    const current = r.version ? `${r.version}（${fmtTime(r.published_at)}）` : "沒有";
+    return `<div class="row release-line"><strong>${label}</strong><span class="muted">目前發布：${esc(current)}</span>${dirty}
       <span class="grow"></span>
       <button data-publish="${name}" class="primary" ${r.has_changes ? "" : "disabled"}>發布</button></div>`;
   }
 
+  // The fields for adding an item, by the kind of item.
+  const NEW_FIELDS = { groups: ["new-group-name", "new-group-emoji"], foods: ["new-food-name", "new-food-emoji"], units: ["new-unit-name"] };
+  const isBox = (el) => el.matches("[type=checkbox], [type=radio]");
+  const isText = (el) => el.matches("input") && !isBox(el);
+  // The same field after a redraw; "" for a button.
+  const fieldSelector = (el) => (el.id ? "#" + el.id : ["g", "food", "unit"].filter((k) => el.dataset[k])
+    .map((k) => `[data-${k}="${el.dataset[k]}"][data-f="${el.dataset.f}"]`).join(""));
+  // Changes to the lists that aren't saved: still on their way, or text that was refused. By field, with what the
+  // field shows. An earlier edit can finish saving, and everything is drawn again, before they are answered.
+  const unsaved = new Map();
+  let redrawWaiting = false;
+
   function renderData() {
+    // A redraw replaces every field. In the one being typed in, that would take away the cursor and a character
+    // that is only half composed, so the redraw waits until that field is left.
+    const focused = $("tab-data").contains(document.activeElement) ? document.activeElement : null;
+    const typing = !!focused && isText(focused);
+    if (typing && focused.value !== focused.defaultValue) {
+      if (!redrawWaiting) {
+        redrawWaiting = true;
+        focused.addEventListener("blur", () => { redrawWaiting = false; loadData(); }, { once: true });
+      }
+      return;
+    }
+    redrawWaiting = false;
+    const typed = Object.values(NEW_FIELDS).flat().map((id) => [id, $(id) ? $(id).value : ""]);
     const d = overview.draft;
     const groups = d.groups;
-    if (foodGroup === null && groups.length) foodGroup = groups[0].id;
+    // The group that was chosen may have been deleted: the menu and the list below it stay on the same one.
+    if (!groups.some((g) => g.id === foodGroup)) foodGroup = groups.length ? groups[0].id : null;
     const cacheWarn = overview.cache_consistent ? "" :
       '<div class="banner warn">快取和資料庫的內容不一致，請到「系統」按「重新載入快取」。</div>';
     const fbWarn = overview.feedback_table_mb >= overview.feedback_table_limit_mb ?
       `<div class="banner warn">意見回饋資料量已達 ${overview.feedback_table_mb} MB（上限 ${overview.feedback_table_limit_mb} MB），目前不收記錄檔。</div>` : "";
+    // On a narrow screen there is no header row, so a field that its value doesn't explain has its name next to it.
+    const named = (name, field) => `<label><span class="cell-label">${name}</span>${field}</label>`;
     const groupRows = groups.map((g) => `<tr>
-        <td>${g.id}</td>
-        <td><input data-g="${g.id}" data-f="name" aria-label="名稱" value="${esc(g.name)}" class="cell-name"></td>
+        <td class="cell-id">${g.id}</td>
+        <td class="grow"><input data-g="${g.id}" data-f="name" aria-label="名稱" value="${esc(g.name)}" class="cell-name"></td>
         <td><input data-g="${g.id}" data-f="emoji" aria-label="圖示" value="${esc(g.emoji)}" class="field-emoji"></td>
-        <td><input data-g="${g.id}" data-f="sort" aria-label="排序" value="${g.sort}" class="cell-sort" inputmode="numeric"></td>
+        <td>${named("排序", `<input data-g="${g.id}" data-f="sort" aria-label="排序" value="${g.sort}" class="cell-sort" inputmode="numeric">`)}</td>
         <td><label><input type="checkbox" data-g="${g.id}" data-f="disabled" ${g.disabled ? "checked" : ""}> 停用</label></td>
-        <td>${g.published ? '<span class="muted">已發布</span>' : `<button data-del-group="${g.id}" class="danger">刪除</button>`}</td>
+        <td class="aside">${g.published ? '<span class="muted">已發布</span>' : `<button data-del-group="${g.id}" class="danger">刪除</button>`}</td>
       </tr>`).join("");
     const foods = d.foods.filter((f) => f.group_id === foodGroup);
     const foodRows = foods.map((f) => `<tr>
-        <td>${f.id}</td>
-        <td><input data-food="${f.id}" data-f="name" aria-label="名稱" value="${esc(f.name)}" class="cell-name"></td>
+        <td class="cell-id">${f.id}</td>
+        <td class="grow"><input data-food="${f.id}" data-f="name" aria-label="名稱" value="${esc(f.name)}" class="cell-name"></td>
         <td><input data-food="${f.id}" data-f="emoji" aria-label="圖示" value="${esc(f.emoji)}" class="field-emoji"></td>
-        <td><input data-food="${f.id}" data-f="sort" aria-label="排序" value="${f.sort}" class="cell-sort" inputmode="numeric"></td>
-        <td><select data-food="${f.id}" data-f="group_id" aria-label="分組">${groups.map((g) => `<option value="${g.id}" ${g.id === f.group_id ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select></td>
+        <td>${named("排序", `<input data-food="${f.id}" data-f="sort" aria-label="排序" value="${f.sort}" class="cell-sort" inputmode="numeric">`)}</td>
+        <td>${named("分組", `<select data-food="${f.id}" data-f="group_id" aria-label="分組">${groups.map((g) => `<option value="${g.id}" ${g.id === f.group_id ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select>`)}</td>
         <td><label><input type="checkbox" data-food="${f.id}" data-f="disabled" ${f.disabled ? "checked" : ""}> 停用</label></td>
-        <td>${f.published ? '<span class="muted">已發布</span>' : `<button data-del-food="${f.id}" class="danger">刪除</button>`}</td>
+        <td class="aside">${f.published ? '<span class="muted">已發布</span>' : `<button data-del-food="${f.id}" class="danger">刪除</button>`}</td>
       </tr>`).join("");
     const unitRows = d.units.map((u) => `<tr>
-        <td>${u.id}</td>
-        <td><input data-unit="${u.id}" data-f="name" aria-label="名稱" value="${esc(u.name)}" class="cell-name"></td>
-        <td><input data-unit="${u.id}" data-f="sort" aria-label="排序" value="${u.sort}" class="cell-sort" inputmode="numeric"></td>
+        <td class="cell-id">${u.id}</td>
+        <td class="grow"><input data-unit="${u.id}" data-f="name" aria-label="名稱" value="${esc(u.name)}" class="cell-name"></td>
+        <td>${named("排序", `<input data-unit="${u.id}" data-f="sort" aria-label="排序" value="${u.sort}" class="cell-sort" inputmode="numeric">`)}</td>
         <td><label><input type="radio" name="default-unit" data-unit="${u.id}" data-f="default" ${u.default ? "checked" : ""}> 預設</label></td>
         <td><label><input type="checkbox" data-unit="${u.id}" data-f="disabled" ${u.disabled ? "checked" : ""}> 停用</label></td>
-        <td>${u.published ? '<span class="muted">已發布</span>' : `<button data-del-unit="${u.id}" class="danger">刪除</button>`}</td>
+        <td class="aside">${u.published ? '<span class="muted">已發布</span>' : `<button data-del-unit="${u.id}" class="danger">刪除</button>`}</td>
       </tr>`).join("");
     $("tab-data").innerHTML = `${cacheWarn}${fbWarn}
       <div class="card">
@@ -165,19 +201,31 @@
         ${releaseLine("units", "單位")}
       </div>
       <div class="card"><h3 style="margin-top:0">分組</h3>
-        <div class="scroll-x"><table><thead><tr><th>ID</th><th>名稱</th><th>圖示</th><th>排序</th><th></th><th></th></tr></thead><tbody>${groupRows}</tbody></table></div>
+        <div class="scroll-x"><table class="editing"><thead><tr><th>ID</th><th>名稱</th><th>圖示</th><th>排序</th><th></th><th></th></tr></thead><tbody>${groupRows}</tbody></table></div>
         <div class="row fields" style="margin-top:8px"><label class="field field-name">分組名稱<input id="new-group-name"></label><label class="field">圖示<input id="new-group-emoji" class="field-emoji" placeholder="🍚"></label><button id="add-group">新增分組</button></div>
       </div>
       <div class="card"><h3 style="margin-top:0">食材</h3>
         <label class="row"><span class="muted">分組：</span><select id="food-group">${groups.map((g) => `<option value="${g.id}" ${g.id === foodGroup ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select></label>
-        <div class="scroll-x"><table><thead><tr><th>ID</th><th>名稱</th><th>圖示</th><th>排序</th><th>分組</th><th></th><th></th></tr></thead><tbody>${foodRows}</tbody></table></div>
+        <div class="scroll-x"><table class="editing"><thead><tr><th>ID</th><th>名稱</th><th>圖示</th><th>排序</th><th>分組</th><th></th><th></th></tr></thead><tbody>${foodRows}</tbody></table></div>
         <div class="row fields" style="margin-top:8px"><label class="field field-name">食材名稱（3 字內）<input id="new-food-name"></label><label class="field">圖示<input id="new-food-emoji" class="field-emoji" placeholder="🍎"></label><button id="add-food">新增到這個分組</button></div>
       </div>
       <div class="card"><h3 style="margin-top:0">單位</h3>
-        <div class="scroll-x"><table><thead><tr><th>ID</th><th>名稱</th><th>排序</th><th></th><th></th><th></th></tr></thead><tbody>${unitRows}</tbody></table></div>
+        <div class="scroll-x"><table class="editing"><thead><tr><th>ID</th><th>名稱</th><th>排序</th><th></th><th></th><th></th></tr></thead><tbody>${unitRows}</tbody></table></div>
         <div class="row fields" style="margin-top:8px"><label class="field field-name">單位名稱<input id="new-unit-name"></label><button id="add-unit">新增單位</button></div>
       </div>`;
+    for (const [id, text] of typed) $(id).value = text;
+    for (const [field, edit] of unsaved) {
+      const el = $("tab-data").querySelector(field);
+      if (!el) continue;  // a food of another group than the one shown
+      if (isBox(el)) el.checked = edit.shown; else el.value = edit.shown;
+      if (edit.refused) el.setAttribute("aria-invalid", "true");
+    }
     bindData();
+    const same = focused && fieldSelector(focused) && $("tab-data").querySelector(fieldSelector(focused));
+    if (same) {
+      same.focus({ preventScroll: true });
+      if (typing) same.setSelectionRange(focused.selectionStart, focused.selectionEnd);
+    }
   }
 
   // What was changed in a form since it was drawn and, as "was", what those fields held then. Fields that
@@ -198,8 +246,9 @@
     };
   }
 
-  // Edits still on their way. Each waits for the ones before it, and a publish waits for them all: requests
-  // sent together can arrive in any order, and an older text, or a publish without the last edit, would win.
+  // Edits still on their way: changes, new items and deletions. Each waits for the ones before it, and a publish
+  // waits for them all: requests sent together can arrive in any order, and an older text, or a publish without
+  // the last edit, would win.
   const saving = new Set();
   function inTurn(save) {
     const turn = Promise.allSettled([...saving]).then(save);
@@ -211,11 +260,18 @@
   // 新增 has been pressed and not answered yet. Pressing it again must not add the same thing twice.
   let adding = false;
 
-  function addOnce(add, done) {
+  function addOnce(kind, read, done) {
     return async () => {
       if (adding) return;
       adding = true;
-      await run(add, done);
+      const item = read();
+      const sent = NEW_FIELDS[kind].map((id) => [id, $(id).value]);
+      await run(async () => {
+        await inTurn(() => api.call("POST", "/api/admin/" + kind, item));
+        // What was sent is an item of the list now. Text typed after that stays.
+        for (const [id, text] of sent) if ($(id).value === text) $(id).value = "";
+        await loadData();
+      }, done);
       adding = false;
     };
   }
@@ -234,18 +290,45 @@
         const kind = el.dataset.g ? "groups" : el.dataset.food ? "foods" : "units";
         const id = el.dataset.g || el.dataset.food || el.dataset.unit;
         const value = fieldValue(el);
-        if (value === null) return message(SORT_RULE, "warn");
+        const field = fieldSelector(el);
+        const edit = { shown: isBox(el) ? el.checked : el.value, refused: false };
+        unsaved.set(field, edit);
+        el.removeAttribute("aria-invalid");
+        // Unless the field has been changed again since: that edit has its own answer coming.
+        const isLatest = () => unsaved.get(field) === edit;
         run(async () => {
-          await inTurn(() => api.call("PATCH", `/api/admin/${kind}/${id}`, { [el.dataset.f]: value }));
+          try {
+            if (value === null) throw { error: SORT_RULE };
+            await inTurn(() => api.call("PATCH", `/api/admin/${kind}/${id}`, { [el.dataset.f]: value }));
+          } catch (e) {
+            // Text that was refused stays, marked, to be corrected. A box or a menu goes back to what is saved:
+            // left as it is, it would look saved.
+            if (isLatest() && isText(el)) {
+              edit.refused = true;
+              const now = $("tab-data").querySelector(field);
+              if (now && now.value === edit.shown) now.setAttribute("aria-invalid", "true");
+            } else if (isLatest()) {
+              unsaved.delete(field);
+              renderData();
+            }
+            throw e;
+          }
+          if (isLatest()) unsaved.delete(field);
+          // Saved, so it no longer counts as text being typed. The cursor can still be in it (after Enter), and
+          // the redraw would wait for a change that has been made already.
+          if (isText(el)) el.defaultValue = edit.shown;
           await loadData();
         }, "已存成草稿");
       };
+      // Leaving a marked field as it is tries again: the text can be right and only the connection was missing, and
+      // a change event comes for different text only.
+      el.onblur = () => { if (el.getAttribute("aria-invalid") === "true") el.onchange(); };
     });
     box.querySelectorAll("[data-del-group],[data-del-food],[data-del-unit]").forEach((el) => {
       el.onclick = () => {
         const [kind, id] = el.dataset.delGroup ? ["groups", el.dataset.delGroup] : el.dataset.delFood ? ["foods", el.dataset.delFood] : ["units", el.dataset.delUnit];
         if (!confirm("確定刪除這個還沒發布過的草稿嗎？")) return;
-        run(async () => { await api.call("DELETE", `/api/admin/${kind}/${id}`); await loadData(); }, "已刪除");
+        run(async () => { await inTurn(() => api.call("DELETE", `/api/admin/${kind}/${id}`)); await loadData(); }, "已刪除");
       };
     });
     box.querySelectorAll("[data-publish]").forEach((el) => {
@@ -261,18 +344,9 @@
       };
     });
     $("food-group").onchange = (ev) => { foodGroup = parseInt(ev.target.value, 10); renderData(); };
-    $("add-group").onclick = addOnce(async () => {
-      await api.call("POST", "/api/admin/groups", { name: $("new-group-name").value, emoji: $("new-group-emoji").value });
-      await loadData();
-    }, "已新增分組（草稿）");
-    $("add-food").onclick = addOnce(async () => {
-      await api.call("POST", "/api/admin/foods", { group_id: foodGroup, name: $("new-food-name").value, emoji: $("new-food-emoji").value });
-      await loadData();
-    }, "已新增食材（草稿）");
-    $("add-unit").onclick = addOnce(async () => {
-      await api.call("POST", "/api/admin/units", { name: $("new-unit-name").value });
-      await loadData();
-    }, "已新增單位（草稿）");
+    $("add-group").onclick = addOnce("groups", () => ({ name: $("new-group-name").value, emoji: $("new-group-emoji").value }), "已新增分組（草稿）");
+    $("add-food").onclick = addOnce("foods", () => ({ group_id: foodGroup, name: $("new-food-name").value, emoji: $("new-food-emoji").value }), "已新增食材（草稿）");
+    $("add-unit").onclick = addOnce("units", () => ({ name: $("new-unit-name").value }), "已新增單位（草稿）");
   }
 
   // ── App 版本 ────────────────────────────────────────────
@@ -290,12 +364,19 @@
         <p><label>「需要新版 App」的通知文字<br><input id="cfg-notice" value="${esc(c.dataset_notice)}" style="width:100%"></label></p>
         <p class="muted">最後修改：${esc(fmtTime(c.updated_at))} ${esc(c.updated_by)}</p>
         <button id="cfg-save" class="primary">儲存</button></div>`;
-      const changes = changesIn(() => ({
+      const read = () => ({
         min_app_version: $("cfg-min").value.trim(), force_reason: $("cfg-reason").value,
         update_url: $("cfg-url").value.trim(), dataset_notice: $("cfg-notice").value,
-      }), c);
+      });
+      const changes = changesIn(read, c);
+      // A blank reason that this save brings about: more phones have to update, or the reason there was is gone.
+      const leavesReasonBlank = () => {
+        const now = read();
+        return !now.force_reason.trim() && (!!c.force_reason.trim() || newerVersion(now.min_app_version, c.min_app_version));
+      };
       $("cfg-save").onclick = () => {
         if (!confirm("儲存後立即生效。確定？")) return;
+        if (leavesReasonBlank() && !confirm("沒有寫強制更新的原因，手機上的更新畫面會沒有說明。還是要儲存嗎？")) return;
         run(async () => {
           const r = await api.call("PUT", "/api/admin/app-config", changes());
           message("已儲存" + (r.cache_reloaded ? "" : CACHE_STALE), r.cache_reloaded ? "" : "warn");
@@ -339,10 +420,10 @@
             <label class="field">機型<select id="f-model">${opt(data.device_models, null, feedbackFilters.device_model)}</select></label>
             <span class="muted">共 ${data.total} 則（最長保留 90 天）</span>
           </div>
-          <div class="scroll-x"><table><thead><tr><th>時間</th><th>類型</th><th>狀態</th><th>描述</th><th>版本</th><th>機型</th></tr></thead><tbody>
+          <div class="scroll-x"><table><thead><tr><th>時間</th><th>類型</th><th>狀態</th><th>描述</th></tr></thead><tbody>
           ${data.items.map((i) => `<tr data-fb="${i.id}" style="cursor:pointer">
-            <td>${esc(fmtTime(i.received_at))}</td><td>${esc(KIND[i.kind])}</td><td>${esc(STATUS[i.status])}</td>
-            <td>${esc(i.description)}</td><td>${esc(i.app_version)}</td><td>${esc(i.device_model)}</td></tr>`).join("")}
+            <td class="nowrap aside minor">${esc(fmtTime(i.received_at))}</td><td class="nowrap">${esc(KIND[i.kind])}</td><td class="nowrap">${esc(STATUS[i.status])}</td>
+            <td class="line breakable">${esc(i.description)}<span class="muted sub">App ${esc(i.app_version)} · ${esc(i.device_model)}</span></td></tr>`).join("")}
           </tbody></table></div>
           <div class="row" style="margin-top:8px">
             <button id="f-prev" ${data.page <= 1 ? "disabled" : ""}>上一頁</button>
@@ -439,10 +520,10 @@
       const data = await api.call("GET", "/api/admin/admins");
       if (mine !== gen.admins) return;
       $("tab-admins").innerHTML = `<div class="card">
-        <table><thead><tr><th>Email</th><th>備註</th><th></th></tr></thead><tbody>
-        ${data.admins.map((a) => `<tr><td>${esc(a.email)}</td><td>${esc(a.note)}</td>
-          <td>${a.fixed ? '<span class="muted">環境變數設定</span>' : `<button data-rm="${esc(a.email)}" class="danger">移除</button>`}</td></tr>`).join("")}
-        </tbody></table>
+        <div class="scroll-x"><table><thead><tr><th>Email</th><th>備註</th><th></th></tr></thead><tbody>
+        ${data.admins.map((a) => `<tr><td class="lead">${esc(a.email)}</td><td class="line minor breakable">${esc(a.note)}</td>
+          <td class="nowrap aside">${a.fixed ? '<span class="muted">環境變數設定</span>' : `<button data-rm="${esc(a.email)}" class="danger">移除</button>`}</td></tr>`).join("")}
+        </tbody></table></div>
         <div class="row fields" style="margin-top:8px"><label class="field field-name">Email<input id="adm-email"></label><label class="field field-name">備註<input id="adm-note"></label><button id="adm-add" class="primary">新增管理員</button></div>
       </div>`;
       $("adm-add").onclick = () => run(async () => {
@@ -484,9 +565,9 @@
       if (mine !== gen.audit) return;
       auditRows = more ? auditRows.concat(data.items) : data.items;
       const label = (a) => AUDIT_ACTIONS[String(a).split(".").pop()] || a;
-      const rows = auditRows.map((r) => `<tr><td>${esc(fmtTime(r.at))}</td><td>${esc(r.actor || "-")}</td>
-        <td>${esc(label(r.action))}</td><td>${esc(r.target || "-")}</td>
-        <td${r.result === "ok" ? "" : ' class="warn"'}>${esc(AUDIT_RESULTS[r.result] || r.result)}</td></tr>`).join("");
+      const rows = auditRows.map((r) => `<tr><td class="nowrap line minor last">${esc(fmtTime(r.at))}</td><td class="line">${esc(r.actor || "-")}</td>
+        <td class="lead">${esc(label(r.action))}</td><td class="line minor breakable${r.target ? "" : " empty"}">${esc(r.target || "-")}</td>
+        <td class="nowrap aside${r.result === "ok" ? "" : " warn"}">${esc(AUDIT_RESULTS[r.result] || r.result)}</td></tr>`).join("");
       $("tab-audit").innerHTML = `<div class="card">
         <p class="muted">只能看，不能改或刪；保留 180 天，不記內容與 IP。</p>
         ${auditRows.length ? `<div class="scroll-x"><table><thead><tr><th>時間</th><th>帳號</th><th>動作</th><th>對象</th><th>結果</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">還沒有紀錄。</p>'}

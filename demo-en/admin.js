@@ -27,6 +27,12 @@
   // 排序序號:0~100000 的整數(和後端的規則一樣),不合的回 null。不用 parseInt:它會把「12abc」當成 12。
   const SORT_RULE = "Order must be a whole number from 0 to 100000";
   const sortNumber = (text) => (/^\d+$/.test(text) && Number(text) <= 100000 ? Number(text) : null);
+  // Whether version a (x.y.z) is newer than b. Text in another form is neither: the backend refuses it.
+  const newerVersion = (a, b) => {
+    const [x, y] = [a, b].map((text) => (/^\d+\.\d+\.\d+$/.test(text) ? text.split(".").map(Number) : null));
+    const at = x && y ? x.findIndex((n, i) => n !== y[i]) : -1;
+    return at >= 0 && x[at] > y[at];
+  };
   let overview = null;
   let foodGroup = null;
   // 每次載入都拿一個序號;慢的舊回應回來時,序號已經不是最新的就丟掉,不蓋掉新的畫面
@@ -119,44 +125,74 @@
   function releaseLine(name, label) {
     const r = overview.releases[name];
     const dirty = r.has_changes ? '<span class="pill warn">Draft has unpublished changes</span>' : '<span class="pill">Same as published</span>';
-    return `<div class="row release-line"><strong>${label}</strong><span class="muted">Published: ${esc(r.version || "none")}</span>${dirty}
+    // The version is the time of publishing in UTC, so the Taipei time stands next to it.
+    const current = r.version ? `${r.version} (${fmtTime(r.published_at)})` : "none";
+    return `<div class="row release-line"><strong>${label}</strong><span class="muted">Published: ${esc(current)}</span>${dirty}
       <span class="grow"></span>
       <button data-publish="${name}" class="primary" ${r.has_changes ? "" : "disabled"}>Publish</button></div>`;
   }
 
+  // The fields for adding an item, by the kind of item.
+  const NEW_FIELDS = { groups: ["new-group-name", "new-group-emoji"], foods: ["new-food-name", "new-food-emoji"], units: ["new-unit-name"] };
+  const isBox = (el) => el.matches("[type=checkbox], [type=radio]");
+  const isText = (el) => el.matches("input") && !isBox(el);
+  // The same field after a redraw; "" for a button.
+  const fieldSelector = (el) => (el.id ? "#" + el.id : ["g", "food", "unit"].filter((k) => el.dataset[k])
+    .map((k) => `[data-${k}="${el.dataset[k]}"][data-f="${el.dataset.f}"]`).join(""));
+  // Changes to the lists that aren't saved: still on their way, or text that was refused. By field, with what the
+  // field shows. An earlier edit can finish saving, and everything is drawn again, before they are answered.
+  const unsaved = new Map();
+  let redrawWaiting = false;
+
   function renderData() {
+    // A redraw replaces every field. In the one being typed in, that would take away the cursor and a character
+    // that is only half composed, so the redraw waits until that field is left.
+    const focused = $("tab-data").contains(document.activeElement) ? document.activeElement : null;
+    const typing = !!focused && isText(focused);
+    if (typing && focused.value !== focused.defaultValue) {
+      if (!redrawWaiting) {
+        redrawWaiting = true;
+        focused.addEventListener("blur", () => { redrawWaiting = false; loadData(); }, { once: true });
+      }
+      return;
+    }
+    redrawWaiting = false;
+    const typed = Object.values(NEW_FIELDS).flat().map((id) => [id, $(id) ? $(id).value : ""]);
     const d = overview.draft;
     const groups = d.groups;
-    if (foodGroup === null && groups.length) foodGroup = groups[0].id;
+    // The group that was chosen may have been deleted: the menu and the list below it stay on the same one.
+    if (!groups.some((g) => g.id === foodGroup)) foodGroup = groups.length ? groups[0].id : null;
     const cacheWarn = overview.cache_consistent ? "" :
       '<div class="banner warn">The cache does not match the database. Go to System and click Reload cache.</div>';
     const fbWarn = overview.feedback_table_mb >= overview.feedback_table_limit_mb ?
       `<div class="banner warn">Feedback data has reached ${overview.feedback_table_mb} MB (limit ${overview.feedback_table_limit_mb} MB); log files are not accepted for now.</div>` : "";
+    // On a narrow screen there is no header row, so a field that its value doesn't explain has its name next to it.
+    const named = (name, field) => `<label><span class="cell-label">${name}</span>${field}</label>`;
     const groupRows = groups.map((g) => `<tr>
-        <td>${g.id}</td>
-        <td><input data-g="${g.id}" data-f="name" aria-label="Name" value="${esc(g.name)}" class="cell-name"></td>
+        <td class="cell-id">${g.id}</td>
+        <td class="grow"><input data-g="${g.id}" data-f="name" aria-label="Name" value="${esc(g.name)}" class="cell-name"></td>
         <td><input data-g="${g.id}" data-f="emoji" aria-label="Icon" value="${esc(g.emoji)}" class="field-emoji"></td>
-        <td><input data-g="${g.id}" data-f="sort" aria-label="Order" value="${g.sort}" class="cell-sort" inputmode="numeric"></td>
+        <td>${named("Order", `<input data-g="${g.id}" data-f="sort" aria-label="Order" value="${g.sort}" class="cell-sort" inputmode="numeric">`)}</td>
         <td><label><input type="checkbox" data-g="${g.id}" data-f="disabled" ${g.disabled ? "checked" : ""}> Disabled</label></td>
-        <td>${g.published ? '<span class="muted">Published</span>' : `<button data-del-group="${g.id}" class="danger">Delete</button>`}</td>
+        <td class="aside">${g.published ? '<span class="muted">Published</span>' : `<button data-del-group="${g.id}" class="danger">Delete</button>`}</td>
       </tr>`).join("");
     const foods = d.foods.filter((f) => f.group_id === foodGroup);
     const foodRows = foods.map((f) => `<tr>
-        <td>${f.id}</td>
-        <td><input data-food="${f.id}" data-f="name" aria-label="Name" value="${esc(f.name)}" class="cell-name"></td>
+        <td class="cell-id">${f.id}</td>
+        <td class="grow"><input data-food="${f.id}" data-f="name" aria-label="Name" value="${esc(f.name)}" class="cell-name"></td>
         <td><input data-food="${f.id}" data-f="emoji" aria-label="Icon" value="${esc(f.emoji)}" class="field-emoji"></td>
-        <td><input data-food="${f.id}" data-f="sort" aria-label="Order" value="${f.sort}" class="cell-sort" inputmode="numeric"></td>
-        <td><select data-food="${f.id}" data-f="group_id" aria-label="Group">${groups.map((g) => `<option value="${g.id}" ${g.id === f.group_id ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select></td>
+        <td>${named("Order", `<input data-food="${f.id}" data-f="sort" aria-label="Order" value="${f.sort}" class="cell-sort" inputmode="numeric">`)}</td>
+        <td>${named("Group", `<select data-food="${f.id}" data-f="group_id" aria-label="Group">${groups.map((g) => `<option value="${g.id}" ${g.id === f.group_id ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select>`)}</td>
         <td><label><input type="checkbox" data-food="${f.id}" data-f="disabled" ${f.disabled ? "checked" : ""}> Disabled</label></td>
-        <td>${f.published ? '<span class="muted">Published</span>' : `<button data-del-food="${f.id}" class="danger">Delete</button>`}</td>
+        <td class="aside">${f.published ? '<span class="muted">Published</span>' : `<button data-del-food="${f.id}" class="danger">Delete</button>`}</td>
       </tr>`).join("");
     const unitRows = d.units.map((u) => `<tr>
-        <td>${u.id}</td>
-        <td><input data-unit="${u.id}" data-f="name" aria-label="Name" value="${esc(u.name)}" class="cell-name"></td>
-        <td><input data-unit="${u.id}" data-f="sort" aria-label="Order" value="${u.sort}" class="cell-sort" inputmode="numeric"></td>
+        <td class="cell-id">${u.id}</td>
+        <td class="grow"><input data-unit="${u.id}" data-f="name" aria-label="Name" value="${esc(u.name)}" class="cell-name"></td>
+        <td>${named("Order", `<input data-unit="${u.id}" data-f="sort" aria-label="Order" value="${u.sort}" class="cell-sort" inputmode="numeric">`)}</td>
         <td><label><input type="radio" name="default-unit" data-unit="${u.id}" data-f="default" ${u.default ? "checked" : ""}> Default</label></td>
         <td><label><input type="checkbox" data-unit="${u.id}" data-f="disabled" ${u.disabled ? "checked" : ""}> Disabled</label></td>
-        <td>${u.published ? '<span class="muted">Published</span>' : `<button data-del-unit="${u.id}" class="danger">Delete</button>`}</td>
+        <td class="aside">${u.published ? '<span class="muted">Published</span>' : `<button data-del-unit="${u.id}" class="danger">Delete</button>`}</td>
       </tr>`).join("");
     $("tab-data").innerHTML = `${cacheWarn}${fbWarn}
       <div class="card">
@@ -166,19 +202,31 @@
         ${releaseLine("units", "Units")}
       </div>
       <div class="card"><h3 style="margin-top:0">Groups</h3>
-        <div class="scroll-x"><table><thead><tr><th>ID</th><th>Name</th><th>Icon</th><th>Order</th><th></th><th></th></tr></thead><tbody>${groupRows}</tbody></table></div>
+        <div class="scroll-x"><table class="editing"><thead><tr><th>ID</th><th>Name</th><th>Icon</th><th>Order</th><th></th><th></th></tr></thead><tbody>${groupRows}</tbody></table></div>
         <div class="row fields" style="margin-top:8px"><label class="field field-name">Group name<input id="new-group-name"></label><label class="field">Icon<input id="new-group-emoji" class="field-emoji" placeholder="🍚"></label><button id="add-group">Add group</button></div>
       </div>
       <div class="card"><h3 style="margin-top:0">Foods</h3>
         <label class="row"><span class="muted">Group:</span><select id="food-group">${groups.map((g) => `<option value="${g.id}" ${g.id === foodGroup ? "selected" : ""}>${esc(g.emoji + " " + g.name)}</option>`).join("")}</select></label>
-        <div class="scroll-x"><table><thead><tr><th>ID</th><th>Name</th><th>Icon</th><th>Order</th><th>Group</th><th></th><th></th></tr></thead><tbody>${foodRows}</tbody></table></div>
+        <div class="scroll-x"><table class="editing"><thead><tr><th>ID</th><th>Name</th><th>Icon</th><th>Order</th><th>Group</th><th></th><th></th></tr></thead><tbody>${foodRows}</tbody></table></div>
         <div class="row fields" style="margin-top:8px"><label class="field field-name">Food name (up to 3 characters)<input id="new-food-name"></label><label class="field">Icon<input id="new-food-emoji" class="field-emoji" placeholder="🍎"></label><button id="add-food">Add to this group</button></div>
       </div>
       <div class="card"><h3 style="margin-top:0">Units</h3>
-        <div class="scroll-x"><table><thead><tr><th>ID</th><th>Name</th><th>Order</th><th></th><th></th><th></th></tr></thead><tbody>${unitRows}</tbody></table></div>
+        <div class="scroll-x"><table class="editing"><thead><tr><th>ID</th><th>Name</th><th>Order</th><th></th><th></th><th></th></tr></thead><tbody>${unitRows}</tbody></table></div>
         <div class="row fields" style="margin-top:8px"><label class="field field-name">Unit name<input id="new-unit-name"></label><button id="add-unit">Add unit</button></div>
       </div>`;
+    for (const [id, text] of typed) $(id).value = text;
+    for (const [field, edit] of unsaved) {
+      const el = $("tab-data").querySelector(field);
+      if (!el) continue;  // a food of another group than the one shown
+      if (isBox(el)) el.checked = edit.shown; else el.value = edit.shown;
+      if (edit.refused) el.setAttribute("aria-invalid", "true");
+    }
     bindData();
+    const same = focused && fieldSelector(focused) && $("tab-data").querySelector(fieldSelector(focused));
+    if (same) {
+      same.focus({ preventScroll: true });
+      if (typing) same.setSelectionRange(focused.selectionStart, focused.selectionEnd);
+    }
   }
 
   // What was changed in a form since it was drawn and, as "was", what those fields held then. Fields that
@@ -199,8 +247,9 @@
     };
   }
 
-  // Edits still on their way. Each waits for the ones before it, and a publish waits for them all: requests
-  // sent together can arrive in any order, and an older text, or a publish without the last edit, would win.
+  // Edits still on their way: changes, new items and deletions. Each waits for the ones before it, and a publish
+  // waits for them all: requests sent together can arrive in any order, and an older text, or a publish without
+  // the last edit, would win.
   const saving = new Set();
   function inTurn(save) {
     const turn = Promise.allSettled([...saving]).then(save);
@@ -212,11 +261,18 @@
   // 新增 has been pressed and not answered yet. Pressing it again must not add the same thing twice.
   let adding = false;
 
-  function addOnce(add, done) {
+  function addOnce(kind, read, done) {
     return async () => {
       if (adding) return;
       adding = true;
-      await run(add, done);
+      const item = read();
+      const sent = NEW_FIELDS[kind].map((id) => [id, $(id).value]);
+      await run(async () => {
+        await inTurn(() => api.call("POST", "/api/admin/" + kind, item));
+        // What was sent is an item of the list now. Text typed after that stays.
+        for (const [id, text] of sent) if ($(id).value === text) $(id).value = "";
+        await loadData();
+      }, done);
       adding = false;
     };
   }
@@ -235,18 +291,45 @@
         const kind = el.dataset.g ? "groups" : el.dataset.food ? "foods" : "units";
         const id = el.dataset.g || el.dataset.food || el.dataset.unit;
         const value = fieldValue(el);
-        if (value === null) return message(SORT_RULE, "warn");
+        const field = fieldSelector(el);
+        const edit = { shown: isBox(el) ? el.checked : el.value, refused: false };
+        unsaved.set(field, edit);
+        el.removeAttribute("aria-invalid");
+        // Unless the field has been changed again since: that edit has its own answer coming.
+        const isLatest = () => unsaved.get(field) === edit;
         run(async () => {
-          await inTurn(() => api.call("PATCH", `/api/admin/${kind}/${id}`, { [el.dataset.f]: value }));
+          try {
+            if (value === null) throw { error: SORT_RULE };
+            await inTurn(() => api.call("PATCH", `/api/admin/${kind}/${id}`, { [el.dataset.f]: value }));
+          } catch (e) {
+            // Text that was refused stays, marked, to be corrected. A box or a menu goes back to what is saved:
+            // left as it is, it would look saved.
+            if (isLatest() && isText(el)) {
+              edit.refused = true;
+              const now = $("tab-data").querySelector(field);
+              if (now && now.value === edit.shown) now.setAttribute("aria-invalid", "true");
+            } else if (isLatest()) {
+              unsaved.delete(field);
+              renderData();
+            }
+            throw e;
+          }
+          if (isLatest()) unsaved.delete(field);
+          // Saved, so it no longer counts as text being typed. The cursor can still be in it (after Enter), and
+          // the redraw would wait for a change that has been made already.
+          if (isText(el)) el.defaultValue = edit.shown;
           await loadData();
         }, "Saved as draft");
       };
+      // Leaving a marked field as it is tries again: the text can be right and only the connection was missing, and
+      // a change event comes for different text only.
+      el.onblur = () => { if (el.getAttribute("aria-invalid") === "true") el.onchange(); };
     });
     box.querySelectorAll("[data-del-group],[data-del-food],[data-del-unit]").forEach((el) => {
       el.onclick = () => {
         const [kind, id] = el.dataset.delGroup ? ["groups", el.dataset.delGroup] : el.dataset.delFood ? ["foods", el.dataset.delFood] : ["units", el.dataset.delUnit];
         if (!confirm("Delete this draft item that has never been published?")) return;
-        run(async () => { await api.call("DELETE", `/api/admin/${kind}/${id}`); await loadData(); }, "Deleted");
+        run(async () => { await inTurn(() => api.call("DELETE", `/api/admin/${kind}/${id}`)); await loadData(); }, "Deleted");
       };
     });
     box.querySelectorAll("[data-publish]").forEach((el) => {
@@ -262,18 +345,9 @@
       };
     });
     $("food-group").onchange = (ev) => { foodGroup = parseInt(ev.target.value, 10); renderData(); };
-    $("add-group").onclick = addOnce(async () => {
-      await api.call("POST", "/api/admin/groups", { name: $("new-group-name").value, emoji: $("new-group-emoji").value });
-      await loadData();
-    }, "Group added (draft)");
-    $("add-food").onclick = addOnce(async () => {
-      await api.call("POST", "/api/admin/foods", { group_id: foodGroup, name: $("new-food-name").value, emoji: $("new-food-emoji").value });
-      await loadData();
-    }, "Food added (draft)");
-    $("add-unit").onclick = addOnce(async () => {
-      await api.call("POST", "/api/admin/units", { name: $("new-unit-name").value });
-      await loadData();
-    }, "Unit added (draft)");
+    $("add-group").onclick = addOnce("groups", () => ({ name: $("new-group-name").value, emoji: $("new-group-emoji").value }), "Group added (draft)");
+    $("add-food").onclick = addOnce("foods", () => ({ group_id: foodGroup, name: $("new-food-name").value, emoji: $("new-food-emoji").value }), "Food added (draft)");
+    $("add-unit").onclick = addOnce("units", () => ({ name: $("new-unit-name").value }), "Unit added (draft)");
   }
 
   // ── App 版本 ────────────────────────────────────────────
@@ -291,12 +365,19 @@
         <p><label>"New App version needed" notice<br><input id="cfg-notice" value="${esc(c.dataset_notice)}" style="width:100%"></label></p>
         <p class="muted">Last changed: ${esc(fmtTime(c.updated_at))} ${esc(c.updated_by)}</p>
         <button id="cfg-save" class="primary">Save</button></div>`;
-      const changes = changesIn(() => ({
+      const read = () => ({
         min_app_version: $("cfg-min").value.trim(), force_reason: $("cfg-reason").value,
         update_url: $("cfg-url").value.trim(), dataset_notice: $("cfg-notice").value,
-      }), c);
+      });
+      const changes = changesIn(read, c);
+      // A blank reason that this save brings about: more phones have to update, or the reason there was is gone.
+      const leavesReasonBlank = () => {
+        const now = read();
+        return !now.force_reason.trim() && (!!c.force_reason.trim() || newerVersion(now.min_app_version, c.min_app_version));
+      };
       $("cfg-save").onclick = () => {
         if (!confirm("Changes take effect immediately. Save?")) return;
+        if (leavesReasonBlank() && !confirm("No reason is given for the required update, so the update screen on phones will not explain it. Save anyway?")) return;
         run(async () => {
           const r = await api.call("PUT", "/api/admin/app-config", changes());
           message("Saved" + (r.cache_reloaded ? "" : CACHE_STALE), r.cache_reloaded ? "" : "warn");
@@ -340,10 +421,10 @@
             <label class="field">Model<select id="f-model">${opt(data.device_models, null, feedbackFilters.device_model)}</select></label>
             <span class="muted">${data.total} total (kept up to 90 days)</span>
           </div>
-          <div class="scroll-x"><table><thead><tr><th>Time</th><th>Type</th><th>Status</th><th>Description</th><th>Version</th><th>Model</th></tr></thead><tbody>
+          <div class="scroll-x"><table><thead><tr><th>Time</th><th>Type</th><th>Status</th><th>Description</th></tr></thead><tbody>
           ${data.items.map((i) => `<tr data-fb="${i.id}" style="cursor:pointer">
-            <td>${esc(fmtTime(i.received_at))}</td><td>${esc(KIND[i.kind])}</td><td>${esc(STATUS[i.status])}</td>
-            <td>${esc(i.description)}</td><td>${esc(i.app_version)}</td><td>${esc(i.device_model)}</td></tr>`).join("")}
+            <td class="nowrap aside minor">${esc(fmtTime(i.received_at))}</td><td class="nowrap">${esc(KIND[i.kind])}</td><td class="nowrap">${esc(STATUS[i.status])}</td>
+            <td class="line breakable">${esc(i.description)}<span class="muted sub">App ${esc(i.app_version)} · ${esc(i.device_model)}</span></td></tr>`).join("")}
           </tbody></table></div>
           <div class="row" style="margin-top:8px">
             <button id="f-prev" ${data.page <= 1 ? "disabled" : ""}>Previous</button>
@@ -440,10 +521,10 @@
       const data = await api.call("GET", "/api/admin/admins");
       if (mine !== gen.admins) return;
       $("tab-admins").innerHTML = `<div class="card">
-        <table><thead><tr><th>Email</th><th>Note</th><th></th></tr></thead><tbody>
-        ${data.admins.map((a) => `<tr><td>${esc(a.email)}</td><td>${esc(a.note)}</td>
-          <td>${a.fixed ? '<span class="muted">Set by environment variable</span>' : `<button data-rm="${esc(a.email)}" class="danger">Remove</button>`}</td></tr>`).join("")}
-        </tbody></table>
+        <div class="scroll-x"><table><thead><tr><th>Email</th><th>Note</th><th></th></tr></thead><tbody>
+        ${data.admins.map((a) => `<tr><td class="lead">${esc(a.email)}</td><td class="line minor breakable">${esc(a.note)}</td>
+          <td class="nowrap aside">${a.fixed ? '<span class="muted">Set by environment variable</span>' : `<button data-rm="${esc(a.email)}" class="danger">Remove</button>`}</td></tr>`).join("")}
+        </tbody></table></div>
         <div class="row fields" style="margin-top:8px"><label class="field field-name">Email<input id="adm-email"></label><label class="field field-name">Note<input id="adm-note"></label><button id="adm-add" class="primary">Add admin</button></div>
       </div>`;
       $("adm-add").onclick = () => run(async () => {
@@ -485,9 +566,9 @@
       if (mine !== gen.audit) return;
       auditRows = more ? auditRows.concat(data.items) : data.items;
       const label = (a) => AUDIT_ACTIONS[String(a).split(".").pop()] || a;
-      const rows = auditRows.map((r) => `<tr><td>${esc(fmtTime(r.at))}</td><td>${esc(r.actor || "-")}</td>
-        <td>${esc(label(r.action))}</td><td>${esc(r.target || "-")}</td>
-        <td${r.result === "ok" ? "" : ' class="warn"'}>${esc(AUDIT_RESULTS[r.result] || r.result)}</td></tr>`).join("");
+      const rows = auditRows.map((r) => `<tr><td class="nowrap line minor last">${esc(fmtTime(r.at))}</td><td class="line">${esc(r.actor || "-")}</td>
+        <td class="lead">${esc(label(r.action))}</td><td class="line minor breakable${r.target ? "" : " empty"}">${esc(r.target || "-")}</td>
+        <td class="nowrap aside${r.result === "ok" ? "" : " warn"}">${esc(AUDIT_RESULTS[r.result] || r.result)}</td></tr>`).join("");
       $("tab-audit").innerHTML = `<div class="card">
         <p class="muted">Read-only: entries can't be changed or deleted. Kept for 180 days; no content or IP addresses are recorded.</p>
         ${auditRows.length ? `<div class="scroll-x"><table><thead><tr><th>Time</th><th>Account</th><th>Action</th><th>Target</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">No entries yet.</p>'}

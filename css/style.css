@@ -58,6 +58,8 @@ header.top {
 }
 header.top img { width: 36px; height: 36px; border-radius: 10px; }
 header.top .title { font-weight: 500; font-size: 17px; flex: 1; min-width: 120px; }
+/* 很長的帳號也換行,不把頁首撐寬。 */
+#who { overflow-wrap: anywhere; }
 main { max-width: 860px; margin: 0 auto; padding: 16px; }
 .card {
   background: var(--surface);
@@ -66,6 +68,8 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; }
   margin-bottom: 14px;
   border: 1px solid var(--border);
 }
+/* 沒有空白的長字串(例如意見回饋裡的網址)也換行,不把整頁撐寬。 */
+.card p { overflow-wrap: anywhere; }
 .muted { color: var(--muted); font-size: 13px; }
 .warn { color: var(--warn); }
 .danger { color: var(--danger); }
@@ -97,6 +101,8 @@ input, select, textarea {
   min-height: 40px;
 }
 textarea { width: 100%; min-height: 80px; }
+/* 沒有存成功的文字(後台的公用資料):留在欄位裡,用框標出來。 */
+input[aria-invalid="true"] { border-color: var(--danger); }
 /* 下拉選單:換成自己的箭頭,和右邊框留出距離(瀏覽器內建的箭頭貼著邊,也調不了位置)。 */
 select {
   appearance: none;
@@ -132,12 +138,18 @@ th { font-weight: 500; color: var(--text2); font-size: 13px; }
 .field-name { flex: 1 1 14em; min-width: 11.5em; }
 .field-emoji { flex: 0 0 4.5em; width: 4.5em; text-align: center; }
 /* 有名稱的欄位:名稱在上、欄位在下。同一列的按鈕與文字對齊欄位的底部。 */
-.field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }
-.field > input, .field > select { flex: none; font-size: 15px; }
+.field { display: flex; flex-direction: column; gap: 4px; max-width: 100%; color: var(--muted); font-size: 13px; }
+.field > input, .field > select { flex: none; max-width: 100%; font-size: 15px; }
 .fields { align-items: flex-end; }
 .fields > .muted { padding-bottom: 9px; }
 .cell-name { width: 100%; min-width: 7em; box-sizing: border-box; }
 .cell-sort { width: 5em; }
+.nowrap { white-space: nowrap; }
+/* 描述、備註這類長短不一的文字放不下時,在哪裡都可以換行;自己一欄的 Email 不切開。 */
+.breakable { overflow-wrap: anywhere; }
+.console td .sub { display: block; margin-top: 4px; }
+/* 表格裡欄位的名稱:有標題列時不用寫。 */
+.cell-label { display: none; }
 .pill { display: inline-block; border-radius: 999px; padding: 0 10px; background: var(--surface2); font-size: 12px; }
 .banner { border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; background: var(--accent-soft); }
 .banner.warn { background: color-mix(in srgb, var(--warn) 18%, var(--surface)); color: var(--text); }
@@ -156,6 +168,29 @@ pre.log { white-space: pre-wrap; word-break: break-all; font-size: 12px; backgro
 .legal table { margin: 10px 0; font-size: 14px; }
 .legal td, .legal th { border: 1px solid var(--border); }
 footer { text-align: center; color: var(--muted); font-size: 12px; padding: 24px 16px 40px; }
+/* 後台的清單:寬度放不下一整列時,每一列改排成一塊,不用左右捲動。標題列收起來,每一格的位置照它的 class:
+   .lead 在最前面,.aside 在第一行的最右邊,.line 各占一行,.last 排在最後面。 */
+@media (max-width: 880px) {
+  .console table, .console tbody { display: block; }
+  .console thead { display: none; }
+  .console tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 12px 0; border-top: 1px solid var(--border); }
+  .console tbody tr:first-child { border-top: 0; padding-top: 0; }
+  .console tbody tr:last-child { padding-bottom: 0; }
+  .console td { display: block; border: 0; padding: 0; overflow-wrap: anywhere; }
+  .console td.lead { font-weight: 500; }
+  .console td.aside { order: 1; margin-left: auto; }
+  .console td.line { order: 2; flex-basis: 100%; }
+  .console td.last { order: 3; }
+  .console td.minor { color: var(--muted); font-size: 13px; }
+  .console td.empty { display: none; }
+  /* 和上面的篩選、下面的按鈕留開,才不會看成同一塊。 */
+  .console .row + .scroll-x { margin-top: 16px; }
+  .console .scroll-x:not(:last-child) { margin-bottom: 16px; }
+  /* 公用資料的一列都是輸入框,放不下就換行;名稱的框撐滿剩下的寬度。 */
+  .console .editing tr { align-items: center; gap: 8px 12px; }
+  .console .cell-id { min-width: 1.6em; color: var(--muted); }
+  .console .cell-label { display: inline; color: var(--muted); font-size: 13px; }
+}
 @media (max-width: 480px) {
   main { padding: 12px; }
   .card { padding: 12px; }

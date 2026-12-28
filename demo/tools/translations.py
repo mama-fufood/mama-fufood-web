@@ -122,7 +122,8 @@ ADMIN = [
     # 公用資料
     ('<span class="pill warn">草稿有未發布的修改</span>', '<span class="pill warn">Draft has unpublished changes</span>'),
     ('<span class="pill">和發布版本一樣</span>', '<span class="pill">Same as published</span>'),
-    ("目前發布：${esc(r.version || \"沒有\")}", "Published: ${esc(r.version || \"none\")}"),
+    ('`${r.version}（${fmtTime(r.published_at)}）` : "沒有"', '`${r.version} (${fmtTime(r.published_at)})` : "none"'),
+    ("目前發布：${esc(current)}", "Published: ${esc(current)}"),
     ('class="primary" ${r.has_changes ? "" : "disabled"}>發布</button>', 'class="primary" ${r.has_changes ? "" : "disabled"}>Publish</button>'),
     (
         "快取和資料庫的內容不一致，請到「系統」按「重新載入快取」。",
@@ -156,6 +157,8 @@ ADMIN = [
     ('aria-label="圖示"', 'aria-label="Icon"'),
     ('aria-label="排序"', 'aria-label="Order"'),
     ('aria-label="分組"', 'aria-label="Group"'),
+    ('named("排序"', 'named("Order"'),
+    ('named("分組"', 'named("Group"'),
     (">分組名稱<input", ">Group name<input"),
     (">圖示<input", ">Icon<input"),
     (">新增分組</button>", ">Add group</button>"),
@@ -183,6 +186,8 @@ ADMIN = [
     ),
     ("畫面上會顯示這裡寫的原因。", "The reason written here is shown on the update screen."),
     ("最低可用 App 版本（x.y.z）", "Minimum App version (x.y.z)"),
+    ("沒有寫強制更新的原因，手機上的更新畫面會沒有說明。還是要儲存嗎？",
+     "No reason is given for the required update, so the update screen on phones will not explain it. Save anyway?"),
     ("強制更新的原因", "Reason for the required update"),
     ("更新連結（App 的網站或 GitHub Release，可以留空）", "Update link (the app's website or GitHub release; can be left empty)"),
     ("「需要新版 App」的通知文字", "\"New App version needed\" notice"),
@@ -203,8 +208,8 @@ ADMIN = [
     ('>機型<select id="f-model">', '>Model<select id="f-model">'),
     ("共 ${data.total} 則（最長保留 90 天）", "${data.total} total (kept up to 90 days)"),
     (
-        "<th>時間</th><th>類型</th><th>狀態</th><th>描述</th><th>版本</th><th>機型</th>",
-        "<th>Time</th><th>Type</th><th>Status</th><th>Description</th><th>Version</th><th>Model</th>",
+        "<th>時間</th><th>類型</th><th>狀態</th><th>描述</th>",
+        "<th>Time</th><th>Type</th><th>Status</th><th>Description</th>",
     ),
     (">上一頁</button>", ">Previous</button>"),
     ("第 ${data.page} 頁", "Page ${data.page}"),
