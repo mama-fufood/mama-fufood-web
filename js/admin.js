@@ -83,9 +83,18 @@
     }
   }
 
-  $("logout").onclick = () => run(async () => {
-    try { await api.call("POST", "/api/admin/logout"); } finally { api.setToken(null); showLogin(); }
-  });
+  // This browser is signed out first and the backend told after: its answer can take long or never come, and
+  // whoever opens the site here meanwhile must not find the session. Without an answer the backend keeps it
+  // until it expires.
+  $("logout").onclick = async () => {
+    const session = api.token();
+    api.setToken(null);
+    $("app").hidden = $("logout").hidden = true;
+    $("status-msg").textContent = "登出中…";
+    $("status").hidden = false;
+    try { await api.call("POST", "/api/admin/logout", undefined, { timeoutMs: 10000, session }); } catch { /* signed out here all the same */ }
+    showLogin();
+  };
 
   $("tabs").onclick = (ev) => {
     const tab = ev.target.dataset && ev.target.dataset.tab;
@@ -171,6 +180,46 @@
     bindData();
   }
 
+  // What was changed in a form since it was drawn and, as "was", what those fields held then. Fields that
+  // weren't touched aren't sent, so a page that has been open for long can't put old values back; and the
+  // backend doesn't save over a field that someone else has changed meanwhile.
+  // `read` gives the fields as they are on the page, `loaded` is the backend's answer they were drawn from. A
+  // field is compared with how it was drawn, not with `loaded`: an <input> drops line breaks.
+  function changesIn(read, loaded) {
+    const drawn = read();
+    return () => {
+      const now = read(), changes = { was: {} };
+      for (const key of Object.keys(now)) {
+        if (now[key] === drawn[key]) continue;
+        changes[key] = now[key];
+        changes.was[key] = loaded[key];
+      }
+      return changes;
+    };
+  }
+
+  // Edits still on their way. Each waits for the ones before it, and a publish waits for them all: requests
+  // sent together can arrive in any order, and an older text, or a publish without the last edit, would win.
+  const saving = new Set();
+  function inTurn(save) {
+    const turn = Promise.allSettled([...saving]).then(save);
+    saving.add(turn);
+    const done = () => saving.delete(turn);
+    turn.then(done, done);
+    return turn;
+  }
+  // 新增 has been pressed and not answered yet. Pressing it again must not add the same thing twice.
+  let adding = false;
+
+  function addOnce(add, done) {
+    return async () => {
+      if (adding) return;
+      adding = true;
+      await run(add, done);
+      adding = false;
+    };
+  }
+
   function fieldValue(el) {
     if (el.type === "checkbox" || el.type === "radio") return el.checked;
     if (el.dataset.f === "sort") return sortNumber(el.value.trim());
@@ -187,7 +236,7 @@
         const value = fieldValue(el);
         if (value === null) return message(SORT_RULE, "warn");
         run(async () => {
-          await api.call("PATCH", `/api/admin/${kind}/${id}`, { [el.dataset.f]: value });
+          await inTurn(() => api.call("PATCH", `/api/admin/${kind}/${id}`, { [el.dataset.f]: value }));
           await loadData();
         }, "已存成草稿");
       };
@@ -203,6 +252,8 @@
       el.onclick = () => {
         if (!confirm("發布之後，App 下次檢查時就會下載這個版本。確定發布？")) return;
         run(async () => {
+          const failed = (await Promise.allSettled([...saving])).find((edit) => edit.status === "rejected");
+          if (failed) throw { ...failed.reason, error: `${failed.reason.error}。剛才的修改沒有存，所以也沒有發布` };
           const r = await api.call("POST", `/api/admin/publish/${el.dataset.publish}`);
           await loadData();
           message(`已發布版本 ${r.version}${r.cache_reloaded ? "" : CACHE_STALE}`, r.cache_reloaded ? "" : "warn");
@@ -210,15 +261,15 @@
       };
     });
     $("food-group").onchange = (ev) => { foodGroup = parseInt(ev.target.value, 10); renderData(); };
-    $("add-group").onclick = () => run(async () => {
+    $("add-group").onclick = addOnce(async () => {
       await api.call("POST", "/api/admin/groups", { name: $("new-group-name").value, emoji: $("new-group-emoji").value });
       await loadData();
     }, "已新增分組（草稿）");
-    $("add-food").onclick = () => run(async () => {
+    $("add-food").onclick = addOnce(async () => {
       await api.call("POST", "/api/admin/foods", { group_id: foodGroup, name: $("new-food-name").value, emoji: $("new-food-emoji").value });
       await loadData();
     }, "已新增食材（草稿）");
-    $("add-unit").onclick = () => run(async () => {
+    $("add-unit").onclick = addOnce(async () => {
       await api.call("POST", "/api/admin/units", { name: $("new-unit-name").value });
       await loadData();
     }, "已新增單位（草稿）");
@@ -239,13 +290,14 @@
         <p><label>「需要新版 App」的通知文字<br><input id="cfg-notice" value="${esc(c.dataset_notice)}" style="width:100%"></label></p>
         <p class="muted">最後修改：${esc(fmtTime(c.updated_at))} ${esc(c.updated_by)}</p>
         <button id="cfg-save" class="primary">儲存</button></div>`;
+      const changes = changesIn(() => ({
+        min_app_version: $("cfg-min").value.trim(), force_reason: $("cfg-reason").value,
+        update_url: $("cfg-url").value.trim(), dataset_notice: $("cfg-notice").value,
+      }), c);
       $("cfg-save").onclick = () => {
         if (!confirm("儲存後立即生效。確定？")) return;
         run(async () => {
-          const r = await api.call("PUT", "/api/admin/app-config", {
-            min_app_version: $("cfg-min").value.trim(), force_reason: $("cfg-reason").value,
-            update_url: $("cfg-url").value.trim(), dataset_notice: $("cfg-notice").value,
-          });
+          const r = await api.call("PUT", "/api/admin/app-config", changes());
           message("已儲存" + (r.cache_reloaded ? "" : CACHE_STALE), r.cache_reloaded ? "" : "warn");
           await loadVersion();
         });
@@ -270,6 +322,11 @@
       if (gone.length) {
         for (const [key] of gone) feedbackFilters[key] = "";
         feedbackFilters.page = 1;
+        return loadFeedback();
+      }
+      // Past the last page: the only report on it was just deleted. The last page there is now, then.
+      if (!data.items.length && data.page > 1) {
+        feedbackFilters.page = Math.max(Math.ceil(data.total / data.per_page), 1);
         return loadFeedback();
       }
       const opt = (values, labels, current) => '<option value="">全部</option>' +
@@ -362,8 +419,9 @@
         ${renderLogs(f)}
       </div>`;
       $("fb-close").onclick = () => { $("fb-detail").innerHTML = ""; };
+      const changes = changesIn(() => ({ status: $("fb-status").value, admin_note: $("fb-note").value }), f);
       $("fb-save").onclick = () => run(async () => {
-        await api.call("PATCH", "/api/admin/feedback/" + id, { status: $("fb-status").value, admin_note: $("fb-note").value });
+        await api.call("PATCH", "/api/admin/feedback/" + id, changes());
         await loadFeedback();
       }, "已儲存");
       $("fb-delete").onclick = () => {

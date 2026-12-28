@@ -62,6 +62,8 @@ Google 的 ID Token 大約一小時就過期，不能當長期憑證，否則後
 - 首頁的 Google 登入，憑證只送到後端確認是不是管理員，用完即丟（隱私權政策寫明）。
 - 「系統」分頁有「登出所有裝置」：這個帳號在所有瀏覽器上的後台 session 一次失效（包含這一台），懷疑登入狀態外流時用。
 - 「操作紀錄」分頁只能看：後台的每一次修改（不論成功與否）與被拒絕的請求，記下時間、帳號、動作、對象與結果（後端保留 180 天，不記內容與 IP）。
+- 登入沒有成功時，不動已經存著的 session token：可能是另一個分頁剛登入的。
+- 按「登出」時先清掉這個瀏覽器的 session token，再告訴後端，最多等 10 秒：後端沒有回應時，這個瀏覽器也不會還留著登入狀態。
 
 ### 條款與政策是 Markdown，和 App 內建的是同一份
 
@@ -72,6 +74,11 @@ Google 的 ID Token 大約一小時就過期，不能當長期憑證，否則後
 ### 慢回應不能蓋掉新畫面
 
 後台的資料都是非同步讀的。如果在一個請求還沒回來時就切到別的分頁、或按了重新整理，晚到的舊回應可能把新畫面整個重畫掉（例如剛勾好的選項被清空）。`js/admin.js` 對會重畫的區塊各有一個世代計數（`gen`）：每次發出請求就加一，回應回來時如果世代已經不是最新的，就直接丟掉。
+
+### 兩個人同時改，或同一個人連續改
+
+- 「App 版本」與意見回饋的狀態、備註，只送出這次改過的欄位，並附上打開時的內容（`was`）。那個欄位已經被別人改成別的內容時，後端回 409、不儲存，畫面上打的字留著。沒動過的欄位不送，所以開著很久的頁面不會把舊的內容寫回去。
+- 分組、食材、單位的每個欄位離開時各自儲存，照順序一個一個送；按「發布」會先等剛才的修改都存好，有一個沒存成功就不發布。同時送出的請求，到達的順序不一定，不排隊的話，舊的內容可能蓋掉新的，發布出去的公用資料也可能少了剛才的修改。
 
 ### 後端在休眠時
 
@@ -249,6 +256,8 @@ A Google ID Token expires in about an hour and can't serve as a long-lived crede
 - For the home page's Google sign-in, the credential is only sent to the backend to check whether the user is an admin and is then discarded (stated in the privacy policy).
 - The "System" tab has "Sign out all devices": every admin session of this account in every browser (including this one) becomes invalid at once, for when a sign-in may have leaked.
 - The "Audit log" tab is read-only: every change in the console (successful or not) and every refused request is recorded with the time, account, action, target and result (kept by the backend for 180 days, without content or IP).
+- A sign-in that fails leaves the stored session token alone: another tab may have just signed in.
+- "Sign out" clears this browser's session token first and tells the backend after, waiting at most 10 seconds, so the browser doesn't stay signed in when the backend doesn't answer.
 
 ### Terms and Policies Are Markdown, the Same Files the App Ships
 
@@ -259,6 +268,11 @@ They're rendered with a very small home-made Markdown converter (`js/md.js`) tha
 ### A Slow Response Must Not Overwrite a Newer Screen
 
 The console reads all its data asynchronously. If you switch tabs or press reload while a request is still pending, a late old response could redraw the whole new screen (for example clearing options you just ticked). `js/admin.js` keeps a generation counter (`gen`) for each area that redraws: it goes up with every request, and a response whose generation is no longer the latest is simply dropped.
+
+### Two People Editing at Once, or One Person Editing Quickly
+
+- App version, and the status and note of a feedback report, send only the fields that were changed, along with what each held when the page was drawn (`was`). If someone else has changed that field to something else meanwhile, the backend answers 409 and saves nothing; what was typed stays on the page. Untouched fields aren't sent, so a page left open for a long time can't put old values back.
+- Every field of a group, food or unit saves itself when it is left, one request at a time and in order; "Publish" waits for the edits just made and doesn't go ahead if one of them failed. Requests sent together can arrive in any order: without the queue an older text could replace a newer one, or the published data could miss the last edit.
 
 ### When the Backend Is Asleep
 
