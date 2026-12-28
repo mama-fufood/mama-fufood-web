@@ -129,6 +129,10 @@ ADMIN = [
         "The cache does not match the database. Go to System and click Reload cache.",
     ),
     (
+        "。剛才的修改沒有存，所以也沒有發布`",
+        ". The edit just made was not saved, so nothing was published`",
+    ),
+    (
         "意見回饋資料量已達 ${overview.feedback_table_mb} MB（上限 ${overview.feedback_table_limit_mb} MB），目前不收記錄檔。",
         "Feedback data has reached ${overview.feedback_table_mb} MB (limit ${overview.feedback_table_limit_mb} MB); log files are not accepted for now.",
     ),
@@ -168,6 +172,7 @@ ADMIN = [
     ("發布之後，App 下次檢查時就會下載這個版本。確定發布？", "Once published, the App downloads this version on its next check. Publish?"),
     ("已發布版本 ${r.version}", "Published version ${r.version}"),
     ("（快取還沒更新，請到「系統」重新載入）", " (the cache has not updated yet; reload it on the System tab)"),
+    ('"登出中…"', '"Signing out…"'),
     ('"已新增分組（草稿）"', '"Group added (draft)"'),
     ('"已新增食材（草稿）"', '"Food added (draft)"'),
     ('"已新增單位（草稿）"', '"Unit added (draft)"'),
