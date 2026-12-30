@@ -143,6 +143,10 @@ def build_index(lang: str) -> str:
         ('<div id="gsi"></div>\n', '<div id="gsi"></div>\n    <button id="demo-guest" type="button" hidden>不用 Google 帳號直接進入</button>\n'),
     ]:
         t = replace_once(t, old, new, where)
+    # 「看我的紀錄」要登入自己的 Google 帳號才有內容,示範版沒有這一頁:入口與說明都拿掉。
+    t, n = re.subn(r'    <a id="cloud-link"[^\n]*\n|          <li id="cloud-about">[^\n]*\n', "", t)
+    if n != 2:
+        raise BuildError(f"{where}:預期拿掉 2 處「看我的紀錄」的入口,實際 {n} 處(正式版改了?)")
     if lang == "en":
         t = translate(t, translations.INDEX, where)
     return t
@@ -227,7 +231,7 @@ def outputs() -> dict[Path, str]:
 
 
 def csp_backend_problems() -> list[str]:
-    """正式版 js/config.js 的後端主機,有沒有寫進 index.html 與 admin.html 的 connect-src。"""
+    """正式版 js/config.js 的後端主機,有沒有寫進會連後端的每一頁的 connect-src。"""
     cfg = (WEB / "js" / "config.js").read_text(encoding="utf-8")
     m = re.search(r'apiBase: "([^"]*)"', cfg)
     if not m or not m.group(1):
@@ -236,7 +240,7 @@ def csp_backend_problems() -> list[str]:
     if not origin:
         return [f"js/config.js:apiBase 不是 http(s) 網址:{m.group(1)}"]
     problems = []
-    for page in ("index.html", "admin.html"):
+    for page in ("index.html", "admin.html", "cloud.html"):
         html = (WEB / page).read_text(encoding="utf-8")
         csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]*)"', html)
         if not csp:

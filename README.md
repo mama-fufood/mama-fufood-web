@@ -19,8 +19,9 @@
 
 | 頁面 | 內容 |
 |---|---|
-| `index.html` | 首頁：App 的介紹、「你的資料只在你手上」的說明、下載最新版（GitHub Release 上的 APK）。上方的頁籤可以在同一頁切換到使用者條款、隱私權政策、判斷邏輯說明（網址會帶 `?doc=`，可以直接分享）。右上角可以用 Google 登入：一般使用者登入沒有作用；管理員登入後才出現「管理後台」的入口。 |
+| `index.html` | 首頁：App 的介紹、「你的資料只在你手上」的說明、下載最新版（GitHub Release 上的 APK）。上方的頁籤可以在同一頁切換到使用者條款、隱私權政策、判斷邏輯說明（網址會帶 `?doc=`，可以直接分享）。「看我的紀錄」連到 `cloud.html`。右上角的 Google 登入給管理員用，登入後才出現「管理後台」的入口。 |
 | `legal.html?doc=terms` / `privacy` / `judgement_guide` | 使用者條款、隱私權政策、判斷邏輯說明的單獨頁面，內容和首頁頁籤是同一份。Google 同意畫面連的是這個網址；隱私權政策的公開網址，將來上架時要填進 Google Play。 |
+| `cloud.html` | 看雲端的紀錄：使用者用 Google 登入，瀏覽器直接讀他自己的雲端硬碟，顯示 App 備份在那裡的紀錄。只能看，不能改；不經過後端（只向後端要食材與單位的名稱）。 |
 | `admin.html` | 管理後台，六個分頁：公用資料（食材清單與單位的編輯、發布）、App 版本（強制更新門檻與提示文字）、意見回饋、管理員、操作紀錄（只能看）、系統（快取與資料庫的版本、重新載入快取、登出所有裝置）。 |
 
 另外有示範版（`demo/` 中文、`demo-en/` 英文）：畫面和正式版一樣，但不送任何請求到後端，細節見 `demo/README.md`。
@@ -45,13 +46,23 @@ mama-fufood/                     ← meta-repo，本身不部署
 
 ### 內容安全政策：只執行自己的 script
 
-三個頁面的 `<head>` 都有一行內容安全政策（`Content-Security-Policy`）：萬一頁面被塞進一段 script（例如顯示的資料漏了跳脫），瀏覽器也不會執行它。
+每個頁面的 `<head>` 都有一行內容安全政策（`Content-Security-Policy`）：萬一頁面被塞進一段 script（例如顯示的資料漏了跳脫），瀏覽器也不會執行它。
 
-- script 只執行這個網站自己的檔案，首頁另外允許 Google 登入元件（`https://accounts.google.com/gsi/client`）；HTML 裡的行內 script 與 `onclick` 這類事件屬性一律不執行。所以 `legal.html` 的程式放在 `js/legal.js`，Google 登入元件由 `js/home.js` 載入。
-- 連線只允許這個網站自己、後端，以及首頁的 Google 登入。**改了後端的主機（`js/config.js` 的 `apiBase`）時，`index.html` 與 `admin.html` 的 `connect-src` 要一起改**，不然瀏覽器會擋下對新主機的請求。`python3 demo/tools/build.py` 會檢查兩邊一致，不一致就報錯。
+- script 只執行這個網站自己的檔案，首頁與 `cloud.html` 另外允許 Google 登入元件（`https://accounts.google.com/gsi/client`）；HTML 裡的行內 script 與 `onclick` 這類事件屬性一律不執行。所以 `legal.html` 的程式放在 `js/legal.js`，Google 登入元件由 `js/home.js` 載入。
+- 連線只允許這個網站自己、後端，以及首頁與 `cloud.html` 的 Google 登入；`cloud.html` 還可以連 Google 雲端硬碟。**改了後端的主機（`js/config.js` 的 `apiBase`）時，`index.html`、`admin.html` 與 `cloud.html` 的 `connect-src` 要一起改**，不然瀏覽器會擋下對新主機的請求。`python3 demo/tools/build.py` 會檢查兩邊一致，不一致就報錯。
 - 樣式允許行內寫法（`'unsafe-inline'`）：這是刻意的取捨，後台畫面用了不少 `style="…"`，而行內樣式不能執行程式。
 - GitHub Pages 不能自訂回應標頭，所以政策寫在 `<meta>` 裡；`frame-ancestors`（不讓別的網站用 iframe 嵌入）只能用標頭設定，目前沒有。
 - 示範版沿用同一份政策；示範版自己加的 script 也放成檔案（由 `demo/tools/build.py` 產生）。
+
+### 看自己的備份：瀏覽器直接讀雲端硬碟
+
+`cloud.html` 不需要後端：用 Google Identity Services 拿到一小時有效的授權之後，直接呼叫 Google Drive API，讀 App 的隱藏區（`mff_*`）與看得到的資料夾。讀法跟 App 一樣（同名的檔案用較新的、刪除的不顯示），所以 App 改了雲端的檔案格式時，`js/cloud.js` 要一起改。
+
+- **只有讀取。** Google 沒有唯讀版的 `drive.appdata` 與 `drive.file`，拿到的授權其實也能寫入。所以整個網站只有 `js/drive.js` 的 `get()` 會連雲端硬碟，而且只送 GET。
+- **登入撐得過關掉再打開，最多一小時。** Google 給沒有伺服器的網頁的授權就這麼長，也沒有辦法自己續期。授權與帳號存在 `localStorage`；過了一小時還記得是誰，使用者按一下「繼續」就好。由後端代為續期可以省掉這一下，但伺服器就會經手能讀寫使用者雲端硬碟的授權，所以不做。
+- **登出不向 Google 撤銷授權。** 撤銷的是整個 Google Cloud 專案的授權，手機 App 的同步會跟著停掉。
+- **讀到的內容只在記憶體**，不存進瀏覽器。內容一律當文字放進畫面，不組 HTML；頁面的安全政策只准連自己、Google 登入與雲端硬碟，以及後端的食材與單位名稱，就算混進奇怪的內容，也送不出去。
+- 每一筆是一個小檔案，讀一個大約要一秒，所以同時讀 16 個，正在看的與最近的排前面，邊讀邊顯示。
 
 ### 登入：Google 的憑證只用一次
 
@@ -101,14 +112,21 @@ Google 登入的 script 如果載入失敗（例如被擋廣告的外掛擋掉�
 index.html              首頁
 legal.html              條款、政策、判斷邏輯說明（?doc= 指定哪一份）
 admin.html              管理後台
+cloud.html              看雲端的紀錄
 css/style.css           樣式（跟著系統的深淺色）
+css/cloud.css           看備份那一頁的樣式
+data/                   食材與單位的名稱，App 內建的那一份原樣複製；App 換了新的就再複製一次
 js/
   ├── config.js          網站設定：後端網址、Google 用戶端 ID、Google Play 網址、APK 版本
   ├── api.js             呼叫後端、保存管理員 session
   ├── md.js              很小的 Markdown 轉換器（先跳脫 HTML）
   ├── legal.js           legal.html 依 ?doc= 顯示哪一份文件
   ├── home.js            首頁的頁籤、Google 登入與後台入口
-  └── admin.js           管理後台的六個分頁
+  ├── admin.js           管理後台的六個分頁
+  ├── drive.js          登入與讀取雲端硬碟（只送 GET）
+  ├── cloud_view.js     看備份那一頁的框架，以及照片
+  ├── month.js          月曆
+  └── cloud.js          看雲端的紀錄
 legal/                  條款、政策、判斷邏輯說明、資料運用原則、政策版本（和 App 內建的是同一份）
 demo/、demo-en/         示範版（中文、英文）與它的產生工具 demo/tools/build.py
 tools/serve_local.py    本機預覽，接上本機後端與測試用的 Google 用戶端（不改磁碟上的檔案）
@@ -194,7 +212,7 @@ python3 demo/tools/build.py
 
 | 欄位 | 必填 | 說明 |
 |---|---|---|
-| `apiBase` | 必填 | 後端網址，例如 `https://router-backend-3hl2.onrender.com/mama-fufood`，**結尾不要斜線**。主機改了，`index.html`、`admin.html` 的 `connect-src` 要一起改。 |
+| `apiBase` | 必填 | 後端網址，例如 `https://router-backend-3hl2.onrender.com/mama-fufood`，**結尾不要斜線**。主機改了，`index.html`、`admin.html`、`cloud.html` 的 `connect-src` 要一起改。 |
 | `googleClientId` | 要用 Google 登入時必填 | Google Cloud「網頁應用程式」用戶端 ID（和後端的 `MAMA_FUFOOD__GOOGLE_CLIENT_ID` 是同一個）。空白時不顯示登入按鈕。 |
 | `playUrl` | 選填 | 上架後填 Google Play 的網址；空白時首頁顯示「目前尚未在 Google Play 上架」。 |
 | `apkVersion` | 選填 | 首頁「下載最新版媽媽記副食品」連到 `mama-fufood-app` 的 GitHub Release `v<版本號>` 上的 `mama-fufood-<版本號>.apk`，旁邊顯示版本號。先建立 Release 再改這裡；空白時不顯示。 |
@@ -222,8 +240,9 @@ Three kinds of pages:
 
 | Page | Content |
 |---|---|
-| `index.html` | Home: an introduction to the app, an explanation that "your data stays with you", and a download link for the latest version (the APK on GitHub Releases). Tabs at the top switch, on the same page, to the terms of use, privacy policy and judgement logic (the URL carries `?doc=`, so it can be shared directly). Google sign-in is at the top right: it does nothing for regular users; only after an admin signs in does the "Admin console" entry appear. |
+| `index.html` | Home: an introduction to the app, an explanation that "your data stays with you", and a download link for the latest version (the APK on GitHub Releases). Tabs at the top switch, on the same page, to the terms of use, privacy policy and judgement logic (the URL carries `?doc=`, so it can be shared directly). 「看我的紀錄」 leads to `cloud.html`. Google sign-in at the top right is for admins, who get the "管理後台" (admin console) link. |
 | `legal.html?doc=terms` / `privacy` / `judgement_guide` | Standalone pages for the terms of use, privacy policy and judgement logic, with the same content as the home page tabs. The Google consent screen links to these URLs; the privacy policy's public URL will go into Google Play when the app is listed. |
+| `cloud.html` | Reading one's own records: the user signs in with Google and the browser reads the backup the app keeps in their own Drive. Read-only, and not through the backend (which only supplies the names of foods and units). |
 | `admin.html` | The admin console, with six tabs: Public data (editing and publishing the food list and units), App version (forced-update threshold and message), Feedback, Admins, Audit log (read-only), System (cache and database versions, reloading the cache, signing out all devices). |
 
 There is also a demo (`demo/` in Chinese, `demo-en/` in English): it looks the same as the real site but sends no requests to the backend; see `demo/README.md` for details.
@@ -248,13 +267,23 @@ The home page only shows the "Admin console" entry after an admin signs in, but 
 
 ### Content Security Policy: Only Run Our Own Scripts
 
-All three pages have a content security policy (`Content-Security-Policy`) in `<head>`: even if a script got injected into a page (for example, displayed data missed escaping), the browser wouldn't run it.
+Every page has a content security policy (`Content-Security-Policy`) in `<head>`: even if a script got injected into a page (for example, displayed data missed escaping), the browser wouldn't run it.
 
-- Scripts only run from this site's own files, plus the Google sign-in widget (`https://accounts.google.com/gsi/client`) on the home page; inline scripts and event attributes like `onclick` never run. That's why `legal.html`'s code is in `js/legal.js` and the Google sign-in widget is loaded by `js/home.js`.
-- Connections are only allowed to this site, the backend, and Google sign-in on the home page. **When the backend host changes (`apiBase` in `js/config.js`), `connect-src` in `index.html` and `admin.html` must change with it**, or the browser blocks requests to the new host. `python3 demo/tools/build.py` checks that the two agree and fails if they don't.
+- Scripts only run from this site's own files, plus the Google sign-in widget (`https://accounts.google.com/gsi/client`) on the home page and `cloud.html`; inline scripts and event attributes like `onclick` never run. That's why `legal.html`'s code is in `js/legal.js` and the Google sign-in widget is loaded by `js/home.js`.
+- Connections are only allowed to this site, the backend, and Google sign-in on the home page and `cloud.html`; `cloud.html` may also reach Google Drive. **When the backend host changes (`apiBase` in `js/config.js`), `connect-src` in `index.html`, `admin.html` and `cloud.html` must change with it**, or the browser blocks requests to the new host. `python3 demo/tools/build.py` checks that the two agree and fails if they don't.
 - Inline styles are allowed (`'unsafe-inline'`): this is a deliberate trade-off, because the admin screens use many `style="…"` attributes, and inline styles can't run code.
 - GitHub Pages can't set custom response headers, so the policy is in a `<meta>` tag; `frame-ancestors` (stopping other sites from embedding the page in an iframe) only works as a header and isn't set.
 - The demo uses the same policy; scripts the demo adds are files too (generated by `demo/tools/build.py`).
+
+### Reading One's Own Backup: The Browser Goes Straight to Drive
+
+`cloud.html` needs no backend: Google Identity Services gives it a permission that lasts an hour, and it calls the Google Drive API itself, reading the app's hidden area (`mff_*`) and the folder one can see. It follows the app's own rules (of two files of the same name the later one counts, deleted ones are left out), so when the app changes the format of its files in the cloud, `js/cloud.js` changes with it.
+
+- **It only reads.** Google has no read-only form of `drive.appdata` and `drive.file`: the permission would allow writing as well. So `get()` in `js/drive.js` is the only code on the site that talks to Drive, and it sends nothing but GET.
+- **Signing in survives closing the page, for up to an hour.** That is how long Google's permission lasts for a page without a server, and nothing can renew it. The permission and the account are kept in `localStorage`; after the hour the page still knows who it was, and one click on 「繼續」 (carry on) is enough. The backend could renew it instead, but then the server would handle permissions that can read and write its users' Drives, so it doesn't.
+- **Signing out doesn't revoke the permission at Google.** Revoking takes it away from the whole Google Cloud project, and the phone app's sync would stop.
+- **What is read stays in memory** and is never stored in the browser. It goes into the page as text, never as HTML, and the page's security policy only allows connections to the site itself, Google sign-in and Drive, plus the names of foods and units from the backend, so even odd content can't send anything out.
+- Every record is a small file that takes about a second, so 16 are read at a time, the ones on screen and the latest first, and shown as they arrive.
 
 ### Sign-in: Google's Credential Is Used Once
 
@@ -304,14 +333,21 @@ If the Google sign-in script fails to load (for example, blocked by an ad blocke
 index.html              home page
 legal.html              terms, policy, judgement logic (?doc= picks which)
 admin.html              admin console
+cloud.html              reading one's own records
 css/style.css           styles (follow the system's light/dark mode)
+css/cloud.css           styles of the backup page
+data/                   names of foods and units, copied as they are from the app; copy them again when the app's change
 js/
   ├── config.js          site settings: backend URL, Google client ID, Google Play URL, APK version
   ├── api.js             backend calls, keeping the admin session
   ├── md.js              very small Markdown converter (escapes HTML first)
   ├── legal.js           which document legal.html shows for ?doc=
   ├── home.js            the home page's tabs, Google sign-in and console entry
-  └── admin.js           the admin console's six tabs
+  ├── admin.js           the admin console's six tabs
+  ├── drive.js          signing in to and reading Drive (GET only)
+  ├── cloud_view.js     the frame of the backup page, and its photos
+  ├── month.js          the calendar
+  └── cloud.js          reading one's own records
 legal/                  terms, policy, judgement logic, data-use principles, policy version (the same files the app ships)
 demo/, demo-en/         the demo (Chinese, English) and its generator demo/tools/build.py
 tools/serve_local.py    local preview wired to a local backend and the test Google client (files on disk unchanged)
@@ -397,7 +433,7 @@ None of these values are secret (the client ID appears in the web page anyway), 
 
 | Field | Required | Description |
 |---|---|---|
-| `apiBase` | Required | The backend URL, e.g. `https://router-backend-3hl2.onrender.com/mama-fufood`, **no trailing slash**. If the host changes, `connect-src` in `index.html` and `admin.html` must change with it. |
+| `apiBase` | Required | The backend URL, e.g. `https://router-backend-3hl2.onrender.com/mama-fufood`, **no trailing slash**. If the host changes, `connect-src` in `index.html`, `admin.html` and `cloud.html` must change with it. |
 | `googleClientId` | Required for Google sign-in | The Google Cloud "Web application" client ID (the same as the backend's `MAMA_FUFOOD__GOOGLE_CLIENT_ID`). When empty, no sign-in button is shown. |
 | `playUrl` | Optional | The Google Play URL once listed; when empty, the home page says "not yet available on Google Play". |
 | `apkVersion` | Optional | The home page's "Download the latest 媽媽記副食品" links to `mama-fufood-<version>.apk` on the `v<version>` GitHub Release of `mama-fufood-app` and shows the version next to it. Create the Release first, then change this; when empty, nothing is shown. |

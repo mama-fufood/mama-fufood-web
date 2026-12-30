@@ -79,8 +79,8 @@ HOME = [
         "Checking… (the server may be waking up; this can take up to a minute)",
     ),
     (
-        "已登入。這個帳號不是管理員，網站上沒有其他功能。",
-        "Signed in. This account isn't an administrator, so there's nothing more to do on this site.",
+        "已登入。這個帳號不是管理員。要看自己的紀錄，請按「看我的紀錄」。",
+        "Signed in. This account isn't an administrator.",
     ),
     ('{ type: "icon",', '{ locale: "en", type: "icon",'),
     ('"https://accounts.google.com/gsi/client"', '"https://accounts.google.com/gsi/client?hl=en"'),
@@ -94,7 +94,7 @@ HOME = [
 # 中文改了,build.py 會報錯,重翻對應的英文檔之後再更新這裡的值(build.py 會印出新的值)。
 LEGAL_SOURCES = {
     "terms": "1b9f3be4a3ac42cec536320b979ed79d67cb727afa68b31e2d40f882ec6a7225",
-    "privacy": "a462ea9ed389ca50715b0ff9ed3120e4fa3f839ba99110a444f02d1889778da4",
+    "privacy": "1f21afc829de5a9662dfae0761dc65f225830a6f15c8e0a54bfac6d7681d7d06",
     "judgement_guide": "7eb25c886f40af23f12e51cd046c9ed442fe41a8829893c4645052e843b21f6e",
 }
 

@@ -1,0 +1,71 @@
+/* cloud.html: a list on the left and what was picked from it on the right; on a narrow screen one at a time.
+   Colours come from style.css. */
+:root { --paper-box: rgb(0 0 0 / 8%); --paper-hint: var(--muted); }
+@media (prefers-color-scheme: dark) { :root { --paper-box: rgb(255 255 255 / 12%); } }
+
+.cloud main { max-width: 1200px; }
+.cloud header.top .title { min-width: 0; }
+.cloud h1 { font-size: 20px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.cloud .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+#found { margin: 0 0 14px; }
+#found button { min-height: 32px; padding: 3px 14px; }
+
+.panes { display: grid; grid-template-columns: minmax(420px, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.panes.empty { display: none; }
+#list { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+#entry { min-height: 200px; margin: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.tools .field { flex: 1 1 130px; }
+#count { margin: 10px 0 6px; }
+#more { width: 100%; margin-top: 10px; }
+.back { display: none; }
+.hint { text-align: center; padding: 48px 0; }
+
+/* A month: seven columns, a day's marks under its number. */
+.month { display: flex; gap: 6px; margin: 10px 0 8px; }
+.month select { flex: 1; min-width: 0; }
+.month button { min-width: 44px; justify-content: center; padding: 0; font-size: 20px; line-height: 1; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.weekdays { color: var(--muted); font-size: 12px; text-align: center; margin-bottom: 2px; }
+.day { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 4px 1px; border-radius: 8px; color: var(--text2); text-decoration: none; overflow: hidden; }
+a.day { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+a.day:hover { border-color: var(--accent); }
+a.day[aria-current] { border: 2px solid var(--accent); padding: 3px 0; }
+.number { font-size: 12px; line-height: 20px; min-width: 20px; text-align: center; border-radius: 50%; }
+.number.today { background: var(--accent-fill, var(--accent)); color: var(--on-accent); font-weight: 700; }
+.entry-line { width: 100%; padding: 0 2px; border-radius: 4px; background: var(--accent-soft); font-size: clamp(9px, 2.6vw, 11px); line-height: 1.6; overflow: hidden; white-space: nowrap; }
+/* The app's colours for a day with an allergy, with diarrhoea or vomiting, and with both. */
+a.day.allergy { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); }
+a.day.digestive { background: color-mix(in srgb, var(--warn) 22%, var(--surface)); }
+a.day.both { background: color-mix(in srgb, #9b6bd6 24%, var(--surface)); }
+.day { min-height: 84px; }
+
+.record + .record { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.record h2 { margin: 0 0 6px; font-size: 16px; }
+.record dl { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 4px 14px; margin: 0; }
+.record dt { color: var(--muted); }
+.record dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* A picture's place has its size before the picture is there. */
+.media { position: relative; display: block; max-width: 100%; min-height: 0; margin: 6px 0; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--paper-box); color: var(--paper-hint); }
+.media img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.media.thumb img { object-fit: cover; }
+.media-note { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; font-size: 12px; text-align: center; }
+.media-mark { position: absolute; right: 6px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: rgb(0 0 0 / 60%); color: #fff; font-size: 12px; }
+
+.viewer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; }
+.viewer .stage { width: 100%; height: 100%; display: grid; place-items: center; overflow: auto; }
+.viewer img { max-width: 100vw; max-height: 100vh; max-height: 100dvh; cursor: zoom-in; }
+.viewer.full .stage { place-items: start; }
+.viewer.full img { max-width: none; max-height: none; margin: auto; cursor: zoom-out; }
+.viewer-note { position: fixed; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: 13px; text-shadow: 0 0 4px #000; pointer-events: none; }
+.viewer-close { position: fixed; top: 12px; right: 12px; min-width: 44px; min-height: 44px; padding: 0; background: rgb(0 0 0 / 60%); color: #fff; border-color: rgb(255 255 255 / 40%); }
+
+@media (max-width: 820px) {
+  .panes { display: block; }
+  #list { position: static; max-height: none; }
+  .panes:not(.open) #entry, .panes.open #list { display: none; }
+  .back { display: inline-block; margin-bottom: 10px; }
+}
+.disclaimer { text-align: center; margin: 20px 0; }
