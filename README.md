@@ -172,7 +172,7 @@ python3 -m http.server 8003
    python3 tools/serve_local.py
    ```
 
-   它和 `python3 -m http.server` 一樣提供這個資料夾的檔案，只在送出時換掉三個地方：`js/config.js` 的 `googleClientId` 換成 `router-backend/.env` 的 `MAMA_FUFOOD__GOOGLE_CLIENT_ID`、`apiBase` 換成本機後端（預設 `http://localhost:5010/mama-fufood`），`index.html` 與 `admin.html` 內容安全政策的 `connect-src` 加上本機後端。磁碟上的檔案不會被改，所以不用改回來，也不會不小心提交本機的設定。後端不在 5010 時加 `--backend <網址>`；`.env` 不在預設位置（和這個資料夾同一層的 `router-backend/.env`）時加 `--env <路徑>`。
+   它和 `python3 -m http.server` 一樣提供這個資料夾的檔案，只在送出時換掉三個地方：`js/config.js` 的 `googleClientId` 換成 `router-backend/.env` 的 `MAMA_FUFOOD__GOOGLE_CLIENT_ID`、`apiBase` 換成本機後端（預設 `http://localhost:5010/mama-fufood`），`index.html`、`admin.html` 與 `cloud.html` 內容安全政策的 `connect-src` 加上本機後端。磁碟上的檔案不會被改，所以不用改回來，也不會不小心提交本機的設定。後端不在 5010 時加 `--backend <網址>`；`.env` 不在預設位置（和這個資料夾同一層的 `router-backend/.env`）時加 `--env <路徑>`。
 4. 重新整理首頁 → 右上角用 `MAMA_FUFOOD__FIRST_ADMIN_EMAIL` 的帳號登入 → 出現「管理後台」。
 
 本機後端要的環境變數（寫在 `router-backend/.env`，不進 git）：
@@ -393,7 +393,7 @@ Press `Control + C` to stop the web server.
    python3 tools/serve_local.py
    ```
 
-   It serves this folder just like `python3 -m http.server`, but swaps three things as it serves them: `googleClientId` in `js/config.js` becomes `MAMA_FUFOOD__GOOGLE_CLIENT_ID` from `router-backend/.env`, `apiBase` becomes the local backend (default `http://localhost:5010/mama-fufood`), and the local backend is added to `connect-src` in the content security policy of `index.html` and `admin.html`. The files on disk aren't changed, so there's nothing to change back and no way to commit local settings by accident. Add `--backend <URL>` if the backend isn't on 5010, and `--env <path>` if the `.env` isn't in its default place (`router-backend/.env` next to this folder).
+   It serves this folder just like `python3 -m http.server`, but swaps three things as it serves them: `googleClientId` in `js/config.js` becomes `MAMA_FUFOOD__GOOGLE_CLIENT_ID` from `router-backend/.env`, `apiBase` becomes the local backend (default `http://localhost:5010/mama-fufood`), and the local backend is added to `connect-src` in the content security policy of `index.html`, `admin.html` and `cloud.html`. The files on disk aren't changed, so there's nothing to change back and no way to commit local settings by accident. Add `--backend <URL>` if the backend isn't on 5010, and `--env <path>` if the `.env` isn't in its default place (`router-backend/.env` next to this folder).
 4. Reload the home page → sign in at the top right with the `MAMA_FUFOOD__FIRST_ADMIN_EMAIL` account → "Admin console" appears.
 
 Environment variables the local backend needs (in `router-backend/.env`, not committed):
