@@ -9,7 +9,7 @@
 - js/config.js 的 googleClientId：換成 router-backend/.env 的 MAMA_FUFOOD__GOOGLE_CLIENT_ID
   （本機測試用的 OAuth 用戶端，來源只登記 http://localhost:8003）。
 - js/config.js 的 apiBase：換成本機後端（預設 http://localhost:5010/mama-fufood）。
-- index.html、admin.html 內容安全政策的 connect-src：加上本機後端，瀏覽器才不會擋下請求。
+- index.html、admin.html、cloud.html 內容安全政策的 connect-src：加上本機後端，瀏覽器才不會擋下請求。
 
 只接受本機的連線（127.0.0.1）。只用 Python 內建的模組。
 """
@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 SITE = Path(__file__).resolve().parent.parent
 DEFAULT_ENV = SITE.parent / "router-backend" / ".env"
 CLIENT_ID_KEY = "MAMA_FUFOOD__GOOGLE_CLIENT_ID"
-PAGES_WITH_BACKEND = {"/", "/index.html", "/admin.html"}
+PAGES_WITH_BACKEND = {"/", "/index.html", "/admin.html", "/cloud.html"}
 
 
 def read_env_value(env_file: Path, key: str) -> str:

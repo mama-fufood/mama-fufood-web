@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 內容安全政策：只能執行這個網站自己的 script 與 Google 登入元件，只能連自己的網站、Google 登入、Google 雲端硬碟，以及後端（食材與單位的名稱）。使用者寫的內容沒辦法讓頁面從別的地方載入東西，或把東西送出去。後端網址（js/config.js 的 apiBase）換了主機時，connect-src 要一起改 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; img-src 'self' data: blob:; media-src blob:; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://router-backend-3hl2.onrender.com https://www.googleapis.com/drive/v3/ https://accounts.google.com/gsi/">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>看我的紀錄 - 媽媽記副食品</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/cloud.css">
+</head>
+<body class="cloud">
+  <header class="top">
+    <a href="index.html"><img src="favicon.png" alt="回首頁"></a>
+    <span class="title">我的紀錄</span>
+    <span id="who" class="muted"></span>
+    <button id="sign-out" type="button" hidden>登出</button>
+  </header>
+  <main>
+    <div class="card" id="welcome" hidden>
+      <h1>看雲端的紀錄</h1>
+      <p>用手機 App 登入的那個 Google 帳號登入，就能在這裡看備份在雲端硬碟的紀錄與照片。</p>
+      <ul>
+        <li>瀏覽器直接讀你自己的 Google 雲端硬碟，內容不經過我們的伺服器，也不會存在這台電腦。</li>
+        <li>只能看，不能改。要記錄請用手機 App。</li>
+        <li>Google 會問你同不同意兩個權限，兩個都要勾選。它們只碰得到媽媽記副食品自己存的檔案。</li>
+        <li>用別人的電腦時，看完請按「登出」。</li>
+      </ul>
+      <p><button id="sign-in" type="button" class="primary">用 Google 登入</button></p>
+      <p id="sign-in-note" class="danger" role="status"></p>
+    </div>
+    <div class="banner warn" id="again" hidden>
+      <span>登入滿一小時了，Google 要再確認一次。按「繼續」就好，不用重選帳號。</span>
+      <button id="continue" type="button" class="primary">繼續</button>
+      <span id="continue-note" class="danger" role="status"></span>
+    </div>
+    <p id="found" class="muted" role="status" hidden></p>
+    <div id="panes" class="panes" hidden>
+      <section id="list" aria-label="月曆">
+        <div id="babies" class="tabs"></div>
+        <div id="calendar"></div>
+      </section>
+      <section id="entry" class="card" aria-label="一天的紀錄"></section>
+    </div>
+    <p class="muted disclaimer">本 App 僅供記錄與參考，非基於醫學知識做的判斷。寶寶有任何反應，請諮詢醫師。</p>
+  </main>
+  <script src="js/config.js"></script>
+  <script src="js/drive.js"></script>
+  <script src="js/cloud_view.js"></script>
+  <script src="js/month.js"></script>
+  <script src="js/cloud.js"></script>
+</body>
+</html>

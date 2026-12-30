@@ -1,6 +1,6 @@
 // 由 demo/tools/build.py 從 js/home.js 產生,不要手改。
-// 首頁:可以用 Google 登入。一般使用者登入沒有作用;管理員登入後才出現後台入口。
-// 登入憑證會送到後端確認是不是管理員,用完即丟(隱私權政策第二條)。
+// 首頁:右上角的 Google 登入給管理員用,登入後才出現後台入口。登入憑證會送到後端確認是不是管理員,
+// 用完即丟(隱私權政策第二條)。每個人自己的紀錄在 cloud.html,那一頁自己登入,跟後端無關。
 (function () {
   const cfg = window.MFF_CONFIG;
   const api = window.mffApi;
@@ -83,7 +83,7 @@
       $("login-note").textContent = "";
       await showAdmin();
     } catch (e) {
-      $("login-note").textContent = e.status === 403 ? "Signed in. This account isn't an administrator, so there's nothing more to do on this site." : e.error;
+      $("login-note").textContent = e.status === 403 ? "Signed in. This account isn't an administrator." : e.error;
     }
   }
 
